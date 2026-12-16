@@ -11,6 +11,8 @@ const TOAST_SECONDS: float = 1.8
 
 ## Нажата кнопка «Меню» — открывает main (меню в игре живёт отдельно от HUD).
 signal menu_requested
+## Игрок нажал на здание (любое, и чужое тоже) или снял выбор (null) — для кругов радиусов.
+signal building_selected(b: Building)
 
 var _world: WorldState
 var _build: BuildController
@@ -171,7 +173,8 @@ func set_army(units: UnitSystem, selection: SelectionController, input: InputRou
 	# В режиме стройки меню здания не нужно.
 	_build.state_changed.connect(func() -> void:
 		if _build.is_active():
-			_building_menu.show_for(null))
+			_building_menu.show_for(null)
+			building_selected.emit(null))
 	_refresh_population()
 
 
@@ -320,6 +323,7 @@ func _on_cell_tapped(cell: Vector2i) -> void:
 	_refresh_info()
 	if _building_menu != null:
 		_building_menu.show_for(_world.get_building_at(cell))
+	building_selected.emit(_world.get_building_at(cell))
 
 
 func _refresh_info() -> void:

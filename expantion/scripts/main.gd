@@ -29,6 +29,7 @@ var _units_view: UnitsView = UnitsView.new()
 var _box_view: SelectionBoxView = SelectionBoxView.new()
 var _combat: CombatSystem = CombatSystem.new()
 var _shots_view: ShotsView = ShotsView.new()
+var _radius_view: RadiusView = RadiusView.new()
 ## Зерно карты этой партии (для справки в сохранении; залежи сохраняются целиком).
 var _seed: int = 0
 var _autosave_interval: float = 300.0
@@ -78,11 +79,15 @@ func _ready() -> void:
 	_shots_view.setup(_combat, _map.cell_size)
 	_box_view.name = "SelectionBox"
 	$Views.add_child(_box_view)
+	_radius_view.name = "Radius"
+	$Views.add_child(_radius_view)
+	_radius_view.setup(_world, _map.cell_size)
 	_camera.setup(_map.get_bounds())
 	_hud.setup(_world, _build, _commands, _economy, _population)
 	_hud.set_missions(_missions)
 	_hud.set_army(_units, _selection, _input, _camera, _map.cell_size)
 	_hud.menu_requested.connect(_game_menu.open)
+	_hud.building_selected.connect(_radius_view.show_for)
 	add_child(_game_menu)
 	_game_menu.save_requested.connect(_save_to)
 	_game_menu.main_menu_requested.connect(_to_main_menu)
