@@ -19,6 +19,8 @@ var target_unit: Unit = null
 var target_building: Building = null
 ## Сколько ещё ждать до следующего выстрела.
 var cooldown_left: float = 0.0
+## Сколько ещё стоять после выстрела: стрелки стреляют только стоя (путь не сбрасывается).
+var hold_left: float = 0.0
 ## Юнит погиб (ссылки на него могут ещё где-то лежать).
 var dead: bool = false
 

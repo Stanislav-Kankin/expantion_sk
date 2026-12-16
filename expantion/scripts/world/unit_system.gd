@@ -220,7 +220,9 @@ func _process(delta: float) -> void:
 		return
 	_update_training(dt)
 	for u: Unit in _units:
-		if u.moving:
+		if u.hold_left > 0.0:
+			u.hold_left = maxf(0.0, u.hold_left - dt)  # стреляет — стоит
+		elif u.moving:
 			_move(u, dt)
 
 

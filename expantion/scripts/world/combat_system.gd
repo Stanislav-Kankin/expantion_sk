@@ -185,6 +185,7 @@ func _fire_at_unit(from: Vector2, _owner_id: int, damage: int, target: Unit, sho
 	if shooter.cooldown_left > 0.0:
 		return
 	shooter.cooldown_left = shooter.def.cooldown
+	_hold(shooter)
 	shot_fired.emit(from, target.pos)
 	_hit_unit(target, damage)
 
@@ -193,11 +194,18 @@ func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Un
 	if shooter.cooldown_left > 0.0:
 		return
 	shooter.cooldown_left = shooter.def.cooldown
+	_hold(shooter)
 	shot_fired.emit(from, Vector2(target.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y)))))
 	var name_text: String = target.def.display_name
 	var owner_id: int = target.owner_id
 	if _world.damage_building(target, damage) and owner_id == WorldState.PLAYER_ID:
 		EventBus.message_shown.emit("Разрушено: %s" % name_text)
+
+
+## Выстрелил — стоит до следующего выстрела (перезарядка + тик поиска целей).
+## Враг ушёл из радиуса — пауза кончается, и юнит идёт дальше по своему пути.
+func _hold(shooter: Unit) -> void:
+	shooter.hold_left = shooter.def.cooldown + _tick
 
 
 func _hit_unit(target: Unit, damage: int) -> void:
