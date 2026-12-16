@@ -366,7 +366,7 @@ func _describe_building(b: Building) -> String:
 	if parts.is_empty():
 		if b.def.is_storage:
 			parts.append("склад")
-		elif b.def.job_slots > 0:
+		elif b.get_job_slots() > 0:
 			parts.append("работает")
 	if b.hp > 0:
 		parts.append("HP %d/%d" % [b.hp, b.def.get_level_hp(b.level)])
@@ -384,10 +384,10 @@ func _describe_building(b: Building) -> String:
 			parts.append("в очереди %d, найм %d%%" % [b.train_queue.size(), roundi(_units.get_train_progress(b) * 100.0)])
 	if b.def.power_radius > 0.0:
 		parts.append("питает радиус %s" % String.num(b.def.power_radius).replace(".", ","))
-	if b.def.job_slots > 0:
-		var slots: String = "%d" % b.def.job_slots
-		if b.def.job_min > 1 and b.def.job_min < b.def.job_slots:
-			slots = "%d (мин. %d)" % [b.def.job_slots, b.def.job_min]
+	if b.get_job_slots() > 0:
+		var slots: String = "%d" % b.get_job_slots()
+		if b.def.job_min > 1 and b.def.job_min < b.get_job_slots():
+			slots = "%d (мин. %d)" % [b.get_job_slots(), b.def.job_min]
 		parts.append("%s: рабочих %d/%s" % [GameData.job_category_name(b.def.job_category),
 			_economy.count_workers_at(b), slots])
 	if parts.is_empty():

@@ -256,6 +256,11 @@ func check_upgrade(owner_id: int, b: Building) -> String:
 		return "Максимальный уровень"
 	if b.upgrading:
 		return "Уже улучшается"
+	# Обычное здание не может быть выше уровня базы (решение автора).
+	if not b.def.upgrade.is_empty():
+		var base_level: int = _world.get_main_base_level(owner_id)
+		if b.level >= base_level:
+			return "Сначала улучшите базу до ур. %d" % (b.level + 1)
 	var missing: Dictionary[String, int] = _world.get_store(owner_id).get_missing(b.def.get_level_cost(b.level + 1))
 	if not missing.is_empty():
 		return "Не хватает: " + GameData.format_cost(missing)

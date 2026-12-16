@@ -176,7 +176,7 @@ func _building_act(b: Building, elapsed: float) -> void:
 		return
 	b.cooldown_left = b.def.attack_cooldown
 	shot_fired.emit(from, enemy.pos)
-	_hit_unit(enemy, b.def.attack_damage)
+	_hit_unit(enemy, b.def.get_attack_damage(b.level))
 
 
 # --- Выстрелы ---

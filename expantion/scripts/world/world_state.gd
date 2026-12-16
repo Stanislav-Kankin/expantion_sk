@@ -317,6 +317,8 @@ func is_enemy(a: int, b: int) -> bool:
 func damage_building(b: Building, amount: int) -> bool:
 	if not has_building(b):
 		return false
+	# Заграждение с уровнем гасит часть каждого удара, но не меньше 1 урона.
+	amount = maxi(1, amount - b.def.get_damage_block(b.level))
 	if b.def.capturable:
 		b.hp = maxi(1, b.hp - amount)
 		building_changed.emit(b)

@@ -311,7 +311,7 @@ func _find_producer_job(w: Worker) -> void:
 	if _go_home_if_away(w) or not _can_operate(w.home):
 		return
 	w.state = Worker.State.WORKING
-	w.timer = w.home.def.produce_time
+	w.timer = w.home.def.get_produce_time(w.home.level)
 
 
 ## Мусорщик ищет дом своей фракции, где больше всего мусора (не меньше 1).
@@ -469,7 +469,7 @@ func _arrive(w: Worker) -> void:
 			_return_home(w)
 		Worker.Step.TO_DEPOSIT:
 			w.state = Worker.State.WORKING
-			w.timer = w.home.def.work_time
+			w.timer = w.home.def.get_work_time(w.home.level)
 		Worker.Step.TO_STORAGE:
 			_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)
 			_drop_cargo(w)

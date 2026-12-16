@@ -63,6 +63,15 @@ var line_build: bool = false
 var line_max_length: int = 1
 ## Уровни (база): по элементу на уровень, начиная с 1-го: {hp, cost, time}.
 var levels: Array[Dictionary] = []
+## Улучшения прочих зданий (блок "upgrade" в данных): прибавки за каждый уровень выше 1-го.
+## Ключи: hp, work_time_odd, job_slots_even, produce_time, job_slots_at ({уровень: +рабочих}),
+## army, army_base_half, damage_block, attack_damage. Пусто — здание не улучшается.
+var upgrade: Dictionary = {}
+## Общие правила улучшений из game_config.json (upgrades). Заполняет GameData:
+## здесь нельзя обращаться к автозагрузке Config — класс данных компилируется раньше неё.
+var upgrade_max_level: int = 1
+var upgrade_cost_share: float = 0.5
+var upgrade_cost_share_per_level: float = 0.05
 
 
 ## Размер с учётом поворота на 90°.
@@ -75,19 +84,29 @@ func is_square() -> bool:
 
 
 func get_max_level() -> int:
+	if not upgrade.is_empty():
+		return upgrade_max_level
 	return maxi(levels.size(), 1)
 
 
 func get_level_hp(level: int) -> int:
+	if not upgrade.is_empty():
+		return hp + int(upgrade.get("hp", 0)) * (level - 1)
 	if levels.is_empty():
 		return hp
 	return int(levels[clampi(level, 1, levels.size()) - 1].get("hp", 0))
 
 
 ## Цена улучшения до уровня level ({} если такого уровня нет).
+## Обычные здания (автор): половина цены постройки + 5% за каждый текущий уровень, вверх.
 func get_level_cost(level: int) -> Dictionary[String, int]:
 	var cost: Dictionary[String, int] = {}
-	if level < 2 or level > levels.size():
+	if level < 2 or level > get_max_level():
+		return cost
+	if not upgrade.is_empty():
+		var share: float = upgrade_cost_share + upgrade_cost_share_per_level * (level - 1)
+		for res_id: String in self.cost:
+			cost[res_id] = ceili(self.cost[res_id] * share - 0.0001)
 		return cost
 	var raw: Dictionary = levels[level - 1].get("cost", {})
 	for res_id: String in raw:
@@ -95,10 +114,54 @@ func get_level_cost(level: int) -> Dictionary[String, int]:
 	return cost
 
 
+## Время улучшения до уровня level. Обычные здания (автор): время постройки × новый уровень.
 func get_level_time(level: int) -> float:
-	if level < 2 or level > levels.size():
+	if level < 2 or level > get_max_level():
 		return 0.0
+	if not upgrade.is_empty():
+		return build_time * level
 	return float(levels[level - 1].get("time", 0))
+
+
+# --- Характеристики на уровне level ---
+# Чётные/нечётные уровни считаем среди уровней 2..level: чётные 2, 4; нечётные 3, 5.
+
+func get_work_time(level: int) -> float:
+	@warning_ignore("integer_division")
+	var odd_levels: int = (level - 1) / 2
+	return maxf(0.1, work_time + float(upgrade.get("work_time_odd", 0.0)) * odd_levels)
+
+
+func get_job_slots(level: int) -> int:
+	@warning_ignore("integer_division")
+	var even_levels: int = level / 2
+	var slots: int = job_slots + int(upgrade.get("job_slots_even", 0)) * even_levels
+	var at: Dictionary = upgrade.get("job_slots_at", {})
+	for lvl: String in at:
+		if level >= int(lvl):
+			slots += int(at[lvl])
+	return slots
+
+
+func get_produce_time(level: int) -> float:
+	return maxf(0.1, produce_time + float(upgrade.get("produce_time", 0.0)) * (level - 1))
+
+
+func get_attack_damage(level: int) -> int:
+	return attack_damage + int(upgrade.get("attack_damage", 0)) * (level - 1)
+
+
+## На сколько уменьшается каждый удар по зданию (заграждение).
+func get_damage_block(level: int) -> int:
+	return int(upgrade.get("damage_block", 0)) * (level - 1)
+
+
+## Вместимость армии (автор): за каждый уровень выше 1-го +army и ещё половина уровня базы, вверх.
+func get_army_capacity(level: int, base_level: int) -> int:
+	var per_level: int = int(upgrade.get("army", 0))
+	if bool(upgrade.get("army_base_half", false)):
+		per_level += ceili(base_level / 2.0)
+	return army_capacity + per_level * (level - 1)
 
 
 static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
@@ -148,6 +211,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.line_max_length = int(d.get("line_max_length", 1))
 	for lvl: Dictionary in d.get("levels", []):
 		def.levels.append(lvl)
+	def.upgrade = d.get("upgrade", {})
 	var req: Dictionary = d.get("requires_nearby", {})
 	def.required_deposit = str(req.get("deposit", ""))
 	def.required_radius = float(req.get("radius", 0))

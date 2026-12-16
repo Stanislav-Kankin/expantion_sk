@@ -38,12 +38,13 @@ func get_units() -> Array[Unit]:
 
 # --- Лимит армии ---
 
-## Лимит: сумма вместимости готовых казарм фракции (казарма — 8, решение автора).
+## Лимит: сумма вместимости готовых казарм фракции (казарма — 8, растёт с её уровнем и уровнем базы).
 func get_army_limit(owner_id: int) -> int:
 	var limit: int = 0
+	var base_level: int = _world.get_main_base_level(owner_id)
 	for b: Building in _barracks:
 		if b.owner_id == owner_id:
-			limit += b.def.army_capacity
+			limit += b.def.get_army_capacity(b.level, base_level)
 	return limit
 
 

@@ -30,7 +30,9 @@ func setup(world: WorldState, economy: EconomySystem) -> void:
 	_limit_per_base_level = Config.get_int("population/limit_per_base_level", _limit_per_base_level)
 	_eat_interval = Config.get_float("food/eat_interval", _eat_interval)
 	_garbage_interval = Config.get_float("garbage/per_resident_interval", _garbage_interval)
-	_world.building_upgraded.connect(func(_b: Building) -> void: changed.emit())
+	_world.building_upgraded.connect(func(_b: Building) -> void:
+		_assign_timer = 0.0  # с уровнем могли появиться новые рабочие места
+		changed.emit())
 	_world.building_completed.connect(_on_building_completed)
 	_world.building_removed.connect(_on_building_removed)
 	_world.building_owner_changed.connect(func(_b: Building, _old: int) -> void:
@@ -160,10 +162,10 @@ func _assign_jobs() -> void:
 	# Пустые места: по одному элементу на каждое место.
 	var open_slots: Array[Building] = []
 	for b: Building in _world.get_buildings():
-		if not b.constructed or b.def.job_slots <= 0:
+		if not b.constructed or b.get_job_slots() <= 0:
 			continue
 		var have: int = workers_at.get(b.id, []).size()
-		for i: int in b.def.job_slots - have:
+		for i: int in b.get_job_slots() - have:
 			open_slots.append(b)
 	if open_slots.is_empty():
 		_update_worker_counts()

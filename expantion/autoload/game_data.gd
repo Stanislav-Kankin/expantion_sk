@@ -24,7 +24,11 @@ var _units: Dictionary[String, UnitDef] = {}
 func _init() -> void:
 	var b: Dictionary = _load_json(BUILDINGS_PATH).get("buildings", {})
 	for def_id: String in b:
-		_buildings[def_id] = BuildingDef.from_dict(def_id, b[def_id])
+		var def: BuildingDef = BuildingDef.from_dict(def_id, b[def_id])
+		def.upgrade_max_level = Config.get_int("upgrades/max_level", 1)
+		def.upgrade_cost_share = Config.get_float("upgrades/cost_share", 0.5)
+		def.upgrade_cost_share_per_level = Config.get_float("upgrades/cost_share_per_level", 0.05)
+		_buildings[def_id] = def
 	for r: Dictionary in _load_json(RESOURCES_PATH).get("resources", []):
 		var res_id: String = str(r["id"])
 		resource_ids.append(res_id)

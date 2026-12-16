@@ -3,6 +3,7 @@
 	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные",
 	"_note_requires": "requires_nearby — где можно ставить: в радиусе radius от здания должна быть хотя бы одна клетка залежи deposit. TODO: баланс — радиус 2 временный",
 	"_note_jobs": "jobs — рабочие места: категория из job_categories.json, slots — максимум, min — минимум (ниже — здание стоит, по умолчанию 1). housing — дом: start жителей сразу (GDD: 2), limit — лимит (GDD: 8).",
+	"_note_upgrade": "upgrade — улучшения обычных зданий (автор): прибавки за каждый уровень выше 1-го. hp — HP; work_time_odd — время добычи на нечётных уровнях (3, 5); job_slots_even — рабочие на чётных (2, 4); produce_time — время производства; job_slots_at — рабочие с уровня; army + army_base_half — места в армии (+1 и половина уровня базы вверх); damage_block — гасит урон каждого удара; attack_damage — урон. Уровень здания не выше уровня базы.",
 	"_note_power": "needs_power — нужна ли энергия (по умолчанию да; GDD-решение: всем, кроме базы и станции). power_radius — радиус питания станции (автор: 15 − 15% = 12,75).",
 	"_note_levels": "levels — уровни (база 1–5): hp, cost и time улучшения до этого уровня. TODO: баланс — все цифры уровней временные.",
 	"buildings": {
@@ -80,6 +81,7 @@
 			"color": "#b0703c",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
+			"upgrade": {"hp": 50},
 			"hp": 100,
 			"housing": {
 				"start": 2,
@@ -101,6 +103,7 @@
 			"color": "#f2d13d",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
+			"upgrade": {"hp": 100},
 			"hp": 150,
 			"needs_power": false,
 			"power_radius": 12.75,
@@ -124,6 +127,7 @@
 			"color": "#c8b560",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
+			"upgrade": {"hp": 50, "produce_time": -0.5, "job_slots_at": {"3": 1}},
 			"hp": 100,
 			"jobs": {
 				"category": "food",
@@ -149,6 +153,7 @@
 			"color": "#6b8e3d",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
+			"upgrade": {"hp": 100, "work_time_odd": -0.5, "job_slots_even": 1},
 			"hp": 150,
 			"extracts": "forest",
 			"work_radius": 6,
@@ -175,6 +180,7 @@
 			"color": "#9aa0a6",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
+			"upgrade": {"hp": 100, "work_time_odd": -0.5, "job_slots_even": 1},
 			"hp": 150,
 			"extracts": "stone",
 			"work_radius": 6,
@@ -203,6 +209,7 @@
 			"color": "#e8e8e8",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
+			"upgrade": {"hp": 100, "attack_damage": 1},
 			"hp": 200,
 			"_note_attack": "Из CLAUDE.md: маяк стреляет по врагам в радиусе 6. Работает без энергии (решение этапа 5). TODO: баланс — урон и перезарядка",
 			"needs_power": false,
@@ -223,6 +230,7 @@
 			"color": "#6e5a4a",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
+			"upgrade": {"hp": 50},
 			"hp": 150,
 			"is_landfill": true,
 			"jobs": {
@@ -245,6 +253,7 @@
 			"buildable": true,
 			"color": "#8a4b3c",
 			"build_time": 10,
+			"upgrade": {"hp": 125, "army": 1, "army_base_half": true},
 			"hp": 400,
 			"jobs": {
 				"category": "military",
@@ -268,6 +277,7 @@
 			"buildable": true,
 			"color": "#9c6a52",
 			"build_time": 8,
+			"upgrade": {"hp": 100, "work_time_odd": -0.5, "job_slots_even": 1},
 			"hp": 200,
 			"extracts": "iron",
 			"work_radius": 6,
@@ -296,6 +306,7 @@
 			"buildable": true,
 			"color": "#e0c050",
 			"build_time": 8,
+			"upgrade": {"hp": 100, "work_time_odd": -0.5, "job_slots_even": 1},
 			"hp": 100,
 			"extracts": "gold",
 			"work_radius": 6,
@@ -323,6 +334,7 @@
 			"buildable": true,
 			"color": "#7d6b5d",
 			"build_time": 8,
+			"upgrade": {"hp": 150, "attack_damage": 2},
 			"hp": 300,
 			"attack": {"damage": 8, "range": 7, "cooldown": 1.0}
 		},
@@ -343,6 +355,7 @@
 			"_note_line": "line_build — ставится линией двумя нажатиями (начало и конец), под любым углом; занятые клетки пропускаются. TODO: баланс — line_max_length (наибольшая длина линии) черновая",
 			"line_build": true,
 			"line_max_length": 30,
+			"upgrade": {"hp": 50, "damage_block": 1},
 			"hp": 200
 		}
 	},

@@ -50,12 +50,21 @@ var depleted_elapsed: float = 0.0
 var depleted_limit: float = 0.0
 
 
+## HP и рабочие места с учётом уровня здания.
+func get_max_hp() -> int:
+	return def.get_level_hp(level)
+
+
+func get_job_slots() -> int:
+	return def.get_job_slots(level)
+
+
 ## Проблемы готового здания — для «!» на карте и сводки. Пусто — всё работает.
 func get_problems() -> PackedStringArray:
 	var problems: PackedStringArray = []
 	if not constructed:
 		return problems
-	if def.job_slots > 0 and worker_count == 0:
+	if get_job_slots() > 0 and worker_count == 0:
 		problems.append("нет рабочих")
 	elif worker_count < def.job_min:
 		problems.append("мало рабочих %d/%d" % [worker_count, def.job_min])

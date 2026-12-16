@@ -38,6 +38,9 @@ var _repair_choice_button: Button
 var _repair_choice_steps: int = 1
 # Улучшение
 var _upgrade_button: Button
+var _upgrade_box: VBoxContainer
+## Что даст следующий уровень и почему улучшить пока нельзя.
+var _upgrade_info: Label
 # Найм
 var _train_box: VBoxContainer
 var _train_buttons: Dictionary[String, Button] = {}
@@ -165,7 +168,7 @@ func refresh() -> void:
 	_detail_panel.visible = _section != ""
 	_demolish_button.visible = _section == "demolish"
 	_repair_box.visible = _section == "repair"
-	_upgrade_button.visible = _section == "upgrade"
+	_upgrade_box.visible = _section == "upgrade"
 	_train_box.visible = _section == "train"
 	match _section:
 		"demolish":
@@ -264,16 +267,60 @@ func _start_repair(steps: int) -> void:
 # --- Улучшение ---
 
 func _build_upgrade() -> void:
+	_upgrade_box = VBoxContainer.new()
+	_upgrade_box.add_theme_constant_override("separation", 6)
+	_detail.add_child(_upgrade_box)
+	_upgrade_info = Label.new()
+	_upgrade_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_info.add_theme_font_size_override("font_size", 18)
+	_upgrade_info.add_theme_color_override("font_outline_color", Color.BLACK)
+	_upgrade_info.add_theme_constant_override("outline_size", 6)
+	_upgrade_box.add_child(_upgrade_info)
 	_upgrade_button = _make_button(Vector2(320, 64))
 	_upgrade_button.pressed.connect(func() -> void:
 		_report(_commands.upgrade_building(WorldState.PLAYER_ID, _building)))
-	_detail.add_child(_upgrade_button)
+	_upgrade_box.add_child(_upgrade_button)
 
 
 func _refresh_upgrade() -> void:
-	var next: int = _building.level + 1
-	_upgrade_button.text = "Улучшить до ур. %d\n%s" % [next, GameData.format_cost(_building.def.get_level_cost(next))]
-	_upgrade_button.disabled = _commands.check_upgrade(WorldState.PLAYER_ID, _building) != ""
+	var b: Building = _building
+	var next: int = b.level + 1
+	var time: float = b.def.get_level_time(next)
+	var time_text: String = str(roundi(time)) if is_equal_approx(time, roundf(time)) else String.num(time, 1).replace(".", ",")
+	_upgrade_button.text = "Улучшить до ур. %d (%s с)\n%s" % [next, time_text,
+		GameData.format_cost(b.def.get_level_cost(next))]
+	var reason: String = _commands.check_upgrade(WorldState.PLAYER_ID, b)
+	_upgrade_button.disabled = reason != ""
+	var info: String = _upgrade_effects(b.def, b.level, next)
+	# Нехватку ресурсов и так видно по цене — пишем только «нужна база».
+	if reason.begins_with("Сначала"):
+		info += "\n" + reason
+	_upgrade_info.text = info
+
+
+## Что изменится при переходе с уровня from на to — по формулам из данных.
+func _upgrade_effects(def: BuildingDef, from: int, to: int) -> String:
+	var parts: PackedStringArray = []
+	var hp_add: int = def.get_level_hp(to) - def.get_level_hp(from)
+	if hp_add != 0:
+		parts.append("+%d HP" % hp_add)
+	var slots_add: int = def.get_job_slots(to) - def.get_job_slots(from)
+	if slots_add > 0:
+		parts.append("+%d рабочий" % slots_add)
+	if def.work_time > 0.0 and def.get_work_time(to) < def.get_work_time(from):
+		parts.append("добыча %s с" % String.num(def.get_work_time(to)).replace(".", ","))
+	if def.produce_time > 0.0 and def.get_produce_time(to) < def.get_produce_time(from):
+		parts.append("производство %s с" % String.num(def.get_produce_time(to)).replace(".", ","))
+	var dmg_add: int = def.get_attack_damage(to) - def.get_attack_damage(from)
+	if dmg_add > 0:
+		parts.append("+%d урона" % dmg_add)
+	if def.get_damage_block(to) > def.get_damage_block(from):
+		parts.append("гасит %d урона с удара" % def.get_damage_block(to))
+	var base_level: int = _world.get_main_base_level(WorldState.PLAYER_ID)
+	var army_add: int = def.get_army_capacity(to, base_level) - def.get_army_capacity(from, base_level)
+	if army_add > 0:
+		parts.append("+%d мест армии" % army_add)
+	return ", ".join(parts)
 
 
 # --- Найм ---
