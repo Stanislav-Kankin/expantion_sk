@@ -81,7 +81,7 @@ func _ready() -> void:
 	_camera.setup(_map.get_bounds())
 	_hud.setup(_world, _build, _commands, _economy, _population)
 	_hud.set_missions(_missions)
-	_hud.set_army(_units, _selection, _input)
+	_hud.set_army(_units, _selection, _input, _camera, _map.cell_size)
 	_hud.menu_requested.connect(_game_menu.open)
 	add_child(_game_menu)
 	_game_menu.save_requested.connect(_save_to)

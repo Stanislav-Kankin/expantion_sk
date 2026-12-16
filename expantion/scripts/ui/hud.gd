@@ -25,25 +25,13 @@ var _toast_tween: Tween
 var _selected_cell: Vector2i = Vector2i.ZERO
 var _has_selection: bool = false
 var _missions: MissionSystem
-var _demolish_button: Button
-## Панель ремонта: «Починить всё», «Сколько хватит», выбор объёма (−/+) и «Починить».
-var _repair_panel: VBoxContainer
-var _repair_all_button: Button
-var _repair_afford_button: Button
-var _repair_choice_label: Label
-var _repair_choice_button: Button
-## Выбранный объём ремонта в порциях по 100 HP (сбрасывается при выборе другого здания).
-var _repair_choice_steps: int = 1
+## Меню своего здания над ним: снос, ремонт, улучшение, найм.
+var _building_menu: BuildingMenu
 var _units: UnitSystem
 var _selection: SelectionController
 var _input: InputRouter
 var _box_mode_button: Button
 var _clear_selection_button: Button
-## Кнопки найма в казарме: id юнита -> кнопка; и «Отменить найм».
-var _train_buttons: Dictionary[String, Button] = {}
-var _cancel_train_button: Button
-## Первое нажатие «Снести» только просит подтвердить — второе сносит. Здесь id здания.
-var _demolish_confirm_id: int = 0
 var _mission_label: Label
 
 ## %Имя — доступ к узлу с флагом «уникальное имя в сцене», путь до него неважен.
@@ -54,7 +42,6 @@ var _mission_label: Label
 @onready var _build_menu: GridContainer = %BuildMenu
 @onready var _build_button: Button = %BuildButton
 @onready var _build_panel: PanelContainer = %BuildPanel
-@onready var _upgrade_button: Button = %UpgradeButton
 @onready var _rotate_button: Button = %RotateButton
 @onready var _confirm_button: Button = %ConfirmButton
 @onready var _cancel_button: Button = %CancelButton
@@ -128,13 +115,6 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 		_build_buttons[def.id] = button
 
 	_build_button.toggled.connect(func(on: bool) -> void: _build_panel.visible = on)
-	_upgrade_button.pressed.connect(_on_upgrade_pressed)
-	_demolish_button = _make_button("Снести", Vector2(220, 68), SMALL_FONT_SIZE)
-	_demolish_button.position = Vector2(352, 168)
-	_demolish_button.visible = false
-	_demolish_button.pressed.connect(_on_demolish_pressed)
-	add_child(_demolish_button)
-	_build_repair_panel()
 	_world.building_removed.connect(func(_b: Building) -> void:
 		_refresh_info()
 		_refresh_population())
@@ -143,10 +123,7 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_rotate_button.pressed.connect(_build.rotate)
 	_cancel_button.pressed.connect(_build.cancel)
 	_world.get_store(WorldState.PLAYER_ID).changed.connect(func() -> void:
-		_refresh_resources()
-		_refresh_upgrade_button()
-		_refresh_repair_button()
-		_refresh_train_buttons())
+		_refresh_resources())
 	# Сводка обновляется, когда в мире что-то меняется (доставка, прогресс, выработка).
 	var refresh_info: Callable = func(_arg: Variant) -> void:
 		_refresh_info()
@@ -161,13 +138,12 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 
 
 ## Армия: счётчик, выделение и найм. Вызывается из main после setup.
-func set_army(units: UnitSystem, selection: SelectionController, input: InputRouter) -> void:
+func set_army(units: UnitSystem, selection: SelectionController, input: InputRouter,
+		camera: Camera2D, cell_size: int) -> void:
 	_units = units
 	_selection = selection
 	_input = input
-	_units.units_changed.connect(func() -> void:
-		_refresh_population()
-		_refresh_train_buttons())
+	_units.units_changed.connect(_refresh_population)
 
 	# Снизу слева: «Выделение» (рамка пальцем) и «Снять выделение».
 	var bar: HBoxContainer = HBoxContainer.new()
@@ -188,21 +164,14 @@ func set_army(units: UnitSystem, selection: SelectionController, input: InputRou
 	_selection.changed.connect(_refresh_selection)
 	_refresh_selection()
 
-	# Найм в казарме — на месте кнопки «Улучшить» (у казармы уровней нет).
-	var x: float = 16.0
-	for unit_id: String in _all_trainable_units():
-		var button: Button = _make_button("", Vector2(320, 68), SMALL_FONT_SIZE)
-		button.position = Vector2(x, 244)
-		button.visible = false
-		button.pressed.connect(_on_train_pressed.bind(unit_id))
-		add_child(button)
-		_train_buttons[unit_id] = button
-		x += 328.0
-	_cancel_train_button = _make_button("Отменить найм", Vector2(220, 68), SMALL_FONT_SIZE)
-	_cancel_train_button.position = Vector2(x, 244)
-	_cancel_train_button.visible = false
-	_cancel_train_button.pressed.connect(_on_cancel_train_pressed)
-	add_child(_cancel_train_button)
+	_building_menu = BuildingMenu.new()
+	add_child(_building_menu)
+	_building_menu.setup(_world, _commands, _units, camera, cell_size)
+	_building_menu.message.connect(_show_toast)
+	# В режиме стройки меню здания не нужно.
+	_build.state_changed.connect(func() -> void:
+		if _build.is_active():
+			_building_menu.show_for(null))
 	_refresh_population()
 
 
@@ -217,49 +186,6 @@ func _refresh_selection() -> void:
 	var n: int = _selection.get_selected().size()
 	_clear_selection_button.visible = n > 0
 	_clear_selection_button.text = "Снять выделение (%d)" % n
-
-
-## Все юниты, которых где-либо нанимают (для кнопок найма).
-func _all_trainable_units() -> Array[String]:
-	var result: Array[String] = []
-	for def: BuildingDef in GameData.get_buildable():
-		for unit_id: String in def.trains:
-			if not result.has(unit_id):
-				result.append(unit_id)
-	return result
-
-
-func _selected_barracks() -> Building:
-	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
-	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed or b.def.trains.is_empty():
-		return null
-	return b
-
-
-func _refresh_train_buttons() -> void:
-	if _units == null:
-		return
-	var b: Building = _selected_barracks()
-	for unit_id: String in _train_buttons:
-		var button: Button = _train_buttons[unit_id]
-		button.visible = b != null and b.def.trains.has(unit_id)
-		if button.visible:
-			var def: UnitDef = GameData.get_unit(unit_id)
-			button.text = "Нанять: %s\n%s" % [def.display_name, GameData.format_cost(def.cost)]
-			button.disabled = _commands.check_train_unit(WorldState.PLAYER_ID, b, unit_id) != ""
-	_cancel_train_button.visible = b != null and not b.train_queue.is_empty()
-
-
-func _on_train_pressed(unit_id: String) -> void:
-	var reason: String = _commands.train_unit(WorldState.PLAYER_ID, _selected_barracks(), unit_id)
-	if reason != "":
-		_show_toast(reason)
-
-
-func _on_cancel_train_pressed() -> void:
-	var reason: String = _commands.cancel_train_unit(WorldState.PLAYER_ID, _selected_barracks())
-	if reason != "":
-		_show_toast(reason)
 
 
 func set_missions(missions: MissionSystem) -> void:
@@ -389,146 +315,16 @@ func _refresh_build() -> void:
 # --- Сообщения ---
 
 func _on_cell_tapped(cell: Vector2i) -> void:
-	_demolish_confirm_id = 0
-	_repair_choice_steps = 1
 	_selected_cell = cell
 	_has_selection = true
 	_refresh_info()
+	if _building_menu != null:
+		_building_menu.show_for(_world.get_building_at(cell))
 
 
 func _refresh_info() -> void:
 	if _has_selection:
 		_cell_label.text = _describe_cell(_selected_cell)
-	_refresh_upgrade_button()
-	_refresh_demolish_button()
-	_refresh_repair_button()
-	_refresh_train_buttons()
-
-
-## Кнопка «Улучшить» видна, если выбрано своё здание с уровнями ниже максимума.
-func _refresh_upgrade_button() -> void:
-	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
-	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed \
-			or b.def.get_max_level() <= 1 or b.level >= b.def.get_max_level():
-		_upgrade_button.visible = false
-		return
-	_upgrade_button.visible = true
-	var next: int = b.level + 1
-	_upgrade_button.text = "Улучшить до ур. %d\n%s" % [next, GameData.format_cost(b.def.get_level_cost(next))]
-	_upgrade_button.disabled = _commands.check_upgrade(WorldState.PLAYER_ID, b) != ""
-
-
-func _on_upgrade_pressed() -> void:
-	var b: Building = _world.get_building_at(_selected_cell)
-	var reason: String = _commands.upgrade_building(WorldState.PLAYER_ID, b)
-	if reason != "":
-		_show_toast(reason)
-
-
-## «Снести» — для своих зданий, которые можно сносить. Показывает, что вернётся.
-func _refresh_demolish_button() -> void:
-	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
-	if _commands.check_demolish(WorldState.PLAYER_ID, b) != "":
-		_demolish_button.visible = false
-		_demolish_confirm_id = 0
-		return
-	_demolish_button.visible = true
-	var refund: Dictionary[String, int] = _commands.get_demolish_refund(b)
-	var back: String = GameData.format_cost(refund) if not refund.is_empty() else "ничего"
-	if _demolish_confirm_id == b.id:
-		_demolish_button.text = "Точно снести?\nвернётся: %s" % back
-	else:
-		_demolish_button.text = "Снести\nвернётся: %s" % back
-
-
-# --- Ремонт ---
-
-func _build_repair_panel() -> void:
-	_repair_panel = VBoxContainer.new()
-	_repair_panel.position = Vector2(588, 168)
-	_repair_panel.add_theme_constant_override("separation", 6)
-	_repair_panel.visible = false
-	add_child(_repair_panel)
-	_repair_all_button = _make_button("", Vector2(380, 56), SMALL_FONT_SIZE)
-	_repair_all_button.pressed.connect(func() -> void: _start_repair(_commands.get_repair_steps_needed(_repair_target())))
-	_repair_panel.add_child(_repair_all_button)
-	_repair_afford_button = _make_button("", Vector2(380, 56), SMALL_FONT_SIZE)
-	_repair_afford_button.pressed.connect(func() -> void:
-		_start_repair(_commands.get_repair_steps_affordable(WorldState.PLAYER_ID, _repair_target())))
-	_repair_panel.add_child(_repair_afford_button)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_repair_panel.add_child(row)
-	var minus: Button = _make_button("−", Vector2(56, 56), FONT_SIZE)
-	minus.pressed.connect(func() -> void: _change_repair_choice(-1))
-	row.add_child(minus)
-	_repair_choice_label = _make_bar_label()
-	_repair_choice_label.custom_minimum_size = Vector2(90, 56)
-	_repair_choice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_repair_choice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(_repair_choice_label)
-	var plus: Button = _make_button("+", Vector2(56, 56), FONT_SIZE)
-	plus.pressed.connect(func() -> void: _change_repair_choice(1))
-	row.add_child(plus)
-	_repair_choice_button = _make_button("", Vector2(160, 56), 16)
-	_repair_choice_button.pressed.connect(func() -> void: _start_repair(_repair_choice_steps))
-	row.add_child(_repair_choice_button)
-
-
-## Своё готовое повреждённое здание, которое сейчас не ремонтируется, — или null.
-func _repair_target() -> Building:
-	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
-	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed or b.repair_hp_left > 0 \
-			or b.hp >= b.def.get_level_hp(b.level):
-		return null
-	return b
-
-
-func _refresh_repair_button() -> void:
-	var b: Building = _repair_target()
-	_repair_panel.visible = b != null
-	if b == null:
-		return
-	var step_hp: int = _commands.get_repair_step_hp()
-	var needed: int = _commands.get_repair_steps_needed(b)
-	var affordable: int = _commands.get_repair_steps_affordable(WorldState.PLAYER_ID, b)
-	_repair_choice_steps = clampi(_repair_choice_steps, 1, needed)
-	_repair_all_button.text = "Починить всё: %s" % GameData.format_cost(_commands.get_repair_cost(needed))
-	_repair_all_button.disabled = affordable < needed
-	if affordable > 0:
-		_repair_afford_button.text = "Сколько хватит: +%d HP (%s)" % [mini(affordable * step_hp, b.def.get_level_hp(b.level) - b.hp),
-			GameData.format_cost(_commands.get_repair_cost(affordable))]
-	else:
-		_repair_afford_button.text = "Не хватает на ремонт: %s за %d HP" % [GameData.format_cost(_commands.get_repair_step_cost()), step_hp]
-	_repair_afford_button.disabled = affordable <= 0
-	_repair_choice_label.text = "+%d HP" % mini(_repair_choice_steps * step_hp, b.def.get_level_hp(b.level) - b.hp)
-	_repair_choice_button.text = "Починить\n%s" % GameData.format_cost(_commands.get_repair_cost(_repair_choice_steps))
-	_repair_choice_button.disabled = _repair_choice_steps > affordable
-
-
-func _change_repair_choice(delta: int) -> void:
-	_repair_choice_steps += delta
-	_refresh_repair_button()
-
-
-func _start_repair(steps: int) -> void:
-	var reason: String = _commands.repair_building(WorldState.PLAYER_ID, _repair_target(), steps)
-	if reason != "":
-		_show_toast(reason)
-
-
-func _on_demolish_pressed() -> void:
-	var b: Building = _world.get_building_at(_selected_cell)
-	if b == null:
-		return
-	if _demolish_confirm_id != b.id:
-		_demolish_confirm_id = b.id
-		_refresh_demolish_button()
-		return
-	_demolish_confirm_id = 0
-	var reason: String = _commands.demolish_building(WorldState.PLAYER_ID, b)
-	if reason != "":
-		_show_toast(reason)
 
 
 ## Сводка по клетке: здание, стройка, залежь или просто клетка.
