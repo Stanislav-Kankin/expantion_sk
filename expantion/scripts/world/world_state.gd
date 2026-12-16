@@ -6,7 +6,12 @@ extends Node
 const PLAYER_ID: int = 0
 const NO_OWNER: int = -1
 
+## Поставлена стройплощадка или готовое здание.
 signal building_added(building: Building)
+## У здания что-то поменялось (доставка, прогресс стройки, статус) — для отрисовки.
+signal building_changed(building: Building)
+## Стройка закончена, здание работает.
+signal building_completed(building: Building)
 signal territory_changed
 ## Запас в клетке изменился (или клетка выработана — тогда deposit_id пустой).
 signal deposit_changed(cell: Vector2i)
@@ -18,6 +23,10 @@ var height: int = 0
 
 var _buildings: Dictionary[int, Building] = {}
 var _next_building_id: int = 1
+## Недостроенные здания в порядке постановки — носильщики обслуживают их по очереди.
+var _sites: Array[Building] = []
+## Готовые склады по фракциям.
+var _storages: Dictionary[int, Array] = {}
 ## Клетка -> id здания на ней.
 var _occupied: Dictionary[Vector2i, int] = {}
 ## Клетка -> владелец территории. Зоны одной фракции объединяются.
@@ -45,6 +54,24 @@ func get_building_at(cell: Vector2i) -> Building:
 
 func get_buildings() -> Array[Building]:
 	return _buildings.values()
+
+
+func has_building(b: Building) -> bool:
+	return _buildings.has(b.id) and _buildings[b.id] == b
+
+
+func get_sites() -> Array[Building]:
+	return _sites
+
+
+## Склад фракции (пока один — главная база). null — склада нет.
+func get_storage(owner_id: int) -> Building:
+	var list: Array = _storages.get(owner_id, [])
+	return list[0] if not list.is_empty() else null
+
+
+func notify_building_changed(b: Building) -> void:
+	building_changed.emit(b)
 
 
 ## Проходима ли клетка для рабочих: нет здания и нет залежи.
@@ -116,8 +143,8 @@ func check_position(owner_id: int, def: BuildingDef, origin: Vector2i) -> String
 
 
 ## Ставит здание без проверок. Снаружи вызывать через GameCommands
-## (исключение — стартовая расстановка карты).
-func add_building(owner_id: int, def: BuildingDef, origin: Vector2i) -> Building:
+## (исключение — стартовая расстановка карты, там constructed = true).
+func add_building(owner_id: int, def: BuildingDef, origin: Vector2i, constructed: bool = false) -> Building:
 	var b: Building = Building.new()
 	b.id = _next_building_id
 	_next_building_id += 1
@@ -128,9 +155,26 @@ func add_building(owner_id: int, def: BuildingDef, origin: Vector2i) -> Building
 	for cell: Vector2i in b.get_cells():
 		_occupied[cell] = b.id
 		passability_changed.emit(cell, false)
-	_claim_territory(owner_id, b.get_center(), def.territory_radius)
+	_sites.append(b)
 	building_added.emit(b)
+	if constructed:
+		complete_building(b)
 	return b
+
+
+## Стройка закончена: здание даёт территорию и начинает работать.
+func complete_building(b: Building) -> void:
+	if b.constructed:
+		return
+	b.constructed = true
+	_sites.erase(b)
+	if b.def.is_storage:
+		if not _storages.has(b.owner_id):
+			_storages[b.owner_id] = []
+		_storages[b.owner_id].append(b)
+	_claim_territory(b.owner_id, b.get_center(), b.def.territory_radius)
+	building_completed.emit(b)
+	building_changed.emit(b)
 
 
 ## Круг: клетка входит, если расстояние между центрами не больше радиуса.

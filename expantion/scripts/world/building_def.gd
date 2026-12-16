@@ -11,6 +11,20 @@ var territory_radius: float = 0.0
 var cost: Dictionary[String, int] = {}
 var buildable: bool = false
 var color: Color = Color.WHITE
+## Секунды стройки после доставки всех ресурсов.
+var build_time: float = 0.0
+## Склад: сюда носят добытое и отсюда берут на стройки.
+var is_storage: bool = false
+## Сколько носильщиков появляется вместе со зданием (временно, до жителей этапа 3).
+var carriers: int = 0
+## Добыча: id залежи из deposits.json ("" — здание ничего не добывает).
+var extracts: String = ""
+## Сколько добытчиков появляется вместе со зданием (временно, до жителей этапа 3).
+var workers: int = 0
+## Радиус, в котором добытчик ищет залежь.
+var work_radius: float = 0.0
+## Секунды добычи одной ходки.
+var work_time: float = 0.0
 
 
 static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
@@ -26,4 +40,11 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 		def.cost[res_id] = int(raw_cost[res_id])
 	def.buildable = bool(d.get("buildable", false))
 	def.color = Color.from_string(str(d.get("color", "#ffffff")), Color.WHITE)
+	def.build_time = float(d.get("build_time", 0))
+	def.is_storage = bool(d.get("is_storage", false))
+	def.carriers = int(d.get("carriers", 0))
+	def.extracts = str(d.get("extracts", ""))
+	def.workers = int(d.get("workers", 0))
+	def.work_radius = float(d.get("work_radius", 0))
+	def.work_time = float(d.get("work_time", 0))
 	return def

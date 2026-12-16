@@ -108,8 +108,6 @@ func _refresh_resources() -> void:
 	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
 	for res_id: String in _resource_labels:
 		_resource_labels[res_id].text = "%s: %d" % [GameData.resource_name(res_id), store.get_amount(res_id)]
-	for def_id: String in _build_buttons:
-		_build_buttons[def_id].disabled = not store.can_afford(GameData.get_building(def_id).cost)
 
 
 func _on_build_button(def_id: String) -> void:

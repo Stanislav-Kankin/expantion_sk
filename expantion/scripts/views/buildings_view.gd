@@ -1,8 +1,15 @@
 class_name BuildingsView
 extends Node2D
 ## Рисует здания плейсхолдерами: квадрат цвета здания, рамка цвета владельца, буква.
+## Стройплощадка — полупрозрачная, с полоской: жёлтая — доставка ресурсов, зелёная — таймер стройки.
+## Красный «!» — здание простаивает (причина видна по тапу).
 
 const INSET: float = 3.0
+const SITE_ALPHA: float = 0.35
+const BAR_HEIGHT: float = 4.0
+const DELIVERY_COLOR: Color = Color(1.0, 0.8, 0.2)
+const BUILD_COLOR: Color = Color(0.3, 0.9, 0.3)
+const WARNING_COLOR: Color = Color(1.0, 0.2, 0.2)
 
 var _world: WorldState
 var _cell_size: float = 32.0
@@ -11,7 +18,9 @@ var _cell_size: float = 32.0
 func setup(world: WorldState, cell_size: int) -> void:
 	_world = world
 	_cell_size = cell_size
-	_world.building_added.connect(func(_b: Building) -> void: queue_redraw())
+	var redraw: Callable = func(_b: Building) -> void: queue_redraw()
+	_world.building_added.connect(redraw)
+	_world.building_changed.connect(redraw)
 	queue_redraw()
 
 
@@ -22,7 +31,21 @@ func _draw() -> void:
 	var font_size: int = int(_cell_size * 0.6)
 	for b: Building in _world.get_buildings():
 		var rect: Rect2 = Rect2(Vector2(b.cell) * _cell_size, Vector2(b.def.size) * _cell_size).grow(-INSET)
-		draw_rect(rect, b.def.color)
+		var alpha: float = 1.0 if b.constructed else SITE_ALPHA
+		draw_rect(rect, Color(b.def.color, alpha))
 		draw_rect(rect, FactionColors.get_color(b.owner_id), false, 2.0)
 		var baseline: Vector2 = Vector2(rect.position.x, rect.get_center().y + font_size * 0.35)
-		draw_string(font, baseline, b.def.letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color(0.1, 0.1, 0.1))
+		draw_string(font, baseline, b.def.letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color(0.1, 0.1, 0.1, alpha))
+		if not b.constructed:
+			_draw_progress(rect, b)
+		elif b.status != "":
+			draw_string(font, rect.position + Vector2(rect.size.x - 6, 12), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WARNING_COLOR)
+
+
+func _draw_progress(rect: Rect2, b: Building) -> void:
+	var bar: Rect2 = Rect2(rect.position.x, rect.end.y + 1.0, rect.size.x, BAR_HEIGHT)
+	draw_rect(bar, Color(0, 0, 0, 0.6))
+	if b.is_fully_delivered():
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.get_build_progress(), bar.size.y)), BUILD_COLOR)
+	else:
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.get_delivery_progress(), bar.size.y)), DELIVERY_COLOR)

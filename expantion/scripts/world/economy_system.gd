@@ -1,0 +1,292 @@
+class_name EconomySystem
+extends Node
+## Экономика на игровом времени: таймеры строек, носильщики и добытчики.
+## Всё считается через GameTime.scaled(delta), поэтому пауза и ускорение действуют и здесь.
+##
+## Носильщик: стоит у склада -> находит стройку, которой нужен ресурс со склада ->
+##   берёт груз -> несёт -> возвращается к складу.
+## Добытчик: находит ближайшую залежь в радиусе своего здания -> идёт -> добывает ->
+##   несёт на склад -> возвращается к своему зданию.
+
+## Как часто свободный рабочий ищет работу (игровые секунды). Не каждый кадр — экономим.
+const IDLE_CHECK_INTERVAL: float = 0.5
+## Пауза перед новой попыткой, если до цели не дойти.
+const RETRY_DELAY: float = 2.0
+## Сколько ближайших залежей пробовать, если до первой нет пути.
+const MAX_PATH_TRIES: int = 5
+## Соседние клетки, куда ставим новых рабочих.
+const SPAWN_OFFSETS: Array[Vector2i] = [
+	Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1),
+	Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1),
+]
+
+var _world: WorldState
+var _pathfinder: Pathfinder
+var _workers: Array[Worker] = []
+var _next_worker_id: int = 1
+## Залежи, к которым уже идёт добытчик: клетка -> id рабочего. Чтобы двое не шли к одной.
+var _reserved_deposits: Dictionary[Vector2i, int] = {}
+var _walk_speed: float = 2.0
+var _carry_amount: int = 1
+
+
+func setup(world: WorldState, pathfinder: Pathfinder) -> void:
+	_world = world
+	_pathfinder = pathfinder
+	_walk_speed = Config.get_float("workers/walk_speed", _walk_speed)
+	_carry_amount = Config.get_int("workers/carry_amount", _carry_amount)
+	_world.building_completed.connect(_on_building_completed)
+
+
+func get_workers() -> Array[Worker]:
+	return _workers
+
+
+func _process(delta: float) -> void:
+	var dt: float = GameTime.scaled(delta)
+	if dt <= 0.0:
+		return  # пауза
+	_update_sites(dt)
+	for w: Worker in _workers:
+		_update_worker(w, dt)
+
+
+# --- Стройки ---
+
+func _update_sites(dt: float) -> void:
+	# Копия списка: complete_building удаляет стройку из него прямо во время обхода.
+	for site: Building in _world.get_sites().duplicate():
+		if not site.is_fully_delivered():
+			continue
+		site.build_elapsed += dt
+		if site.build_elapsed >= site.def.build_time:
+			_world.complete_building(site)
+		else:
+			_world.notify_building_changed(site)
+
+
+func _on_building_completed(b: Building) -> void:
+	for i: int in b.def.carriers:
+		_spawn_worker(b, Worker.Kind.CARRIER, i)
+	if b.def.extracts != "":
+		for i: int in b.def.workers:
+			_spawn_worker(b, Worker.Kind.EXTRACTOR, i)
+
+
+func _spawn_worker(home: Building, kind: Worker.Kind, index: int) -> void:
+	var w: Worker = Worker.new()
+	w.id = _next_worker_id
+	_next_worker_id += 1
+	w.owner_id = home.owner_id
+	w.kind = kind
+	w.home = home
+	w.pos = Vector2(home.cell)
+	# Ставим на свободную соседнюю клетку, разных рабочих — на разные.
+	var free: Array[Vector2i] = []
+	for offset: Vector2i in SPAWN_OFFSETS:
+		if _pathfinder.is_walkable(home.cell + offset):
+			free.append(home.cell + offset)
+	if not free.is_empty():
+		w.pos = Vector2(free[index % free.size()])
+	_workers.append(w)
+
+
+# --- Рабочие ---
+
+func _update_worker(w: Worker, dt: float) -> void:
+	match w.state:
+		Worker.State.IDLE:
+			w.timer -= dt
+			if w.timer <= 0.0:
+				w.timer = IDLE_CHECK_INTERVAL
+				if w.kind == Worker.Kind.CARRIER:
+					_find_carrier_job(w)
+				else:
+					_find_extractor_job(w)
+		Worker.State.WALKING:
+			_move(w, dt)
+		Worker.State.WORKING:
+			w.timer -= dt
+			if w.timer <= 0.0:
+				_finish_extraction(w)
+
+
+## Носильщик у склада ищет стройку (в порядке постановки), которой нужен ресурс со склада.
+func _find_carrier_job(w: Worker) -> void:
+	var store: ResourceStore = _world.get_store(w.owner_id)
+	for site: Building in _world.get_sites():
+		if site.owner_id != w.owner_id:
+			continue
+		for res_id: String in site.def.cost:
+			var need: int = site.get_remaining_need(res_id)
+			var have: int = store.get_amount(res_id)
+			if need <= 0 or have <= 0:
+				continue
+			if not _send_to(w, site.cell, Worker.Step.TO_SITE):
+				break  # до этой стройки не дойти — пробуем следующую
+			var amount: int = mini(_carry_amount, mini(need, have))
+			var cost: Dictionary[String, int] = {res_id: amount}
+			store.spend(cost)
+			site.incoming[res_id] = site.incoming.get(res_id, 0) + amount
+			w.carry_res = res_id
+			w.carry_amount = amount
+			w.target_building = site
+			return
+
+
+## Добытчик ищет ближайшую свободную залежь своего типа в радиусе своего здания.
+func _find_extractor_job(w: Worker) -> void:
+	if w.is_carrying():
+		_go_to_storage(w)
+		return
+	var def: BuildingDef = w.home.def
+	var candidates: Array[Vector2i] = _find_deposits_near(w.home.get_center(), def.work_radius, def.extracts)
+	var tries: int = 0
+	for cell: Vector2i in candidates:
+		if tries >= MAX_PATH_TRIES:
+			break
+		tries += 1
+		if _send_to(w, cell, Worker.Step.TO_DEPOSIT):
+			_reserved_deposits[cell] = w.id
+			_set_status(w.home, "")
+			return
+	var dep_name: String = GameData.get_deposit(def.extracts).display_name.to_lower()
+	_set_status(w.home, "Рядом нет: %s" % dep_name if candidates.is_empty() else "Не пройти к: %s" % dep_name)
+	if w.get_cell().distance_to(w.home.cell) > 1.5:
+		_send_to(w, w.home.cell, Worker.Step.TO_HOME)
+
+
+## Клетки нужной залежи в круге, отсортированные от ближней к дальней. Свободные от брони.
+func _find_deposits_near(center: Vector2, radius: float, dep_id: String) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var r: int = ceili(radius)
+	var r2: float = radius * radius
+	for y: int in range(floori(center.y) - r, ceili(center.y) + r + 1):
+		for x: int in range(floori(center.x) - r, ceili(center.x) + r + 1):
+			var cell: Vector2i = Vector2i(x, y)
+			if _world.get_deposit_id(cell) != dep_id or _reserved_deposits.has(cell):
+				continue
+			if Vector2(cell).distance_squared_to(center) <= r2:
+				result.append(cell)
+	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return Vector2(a).distance_squared_to(center) < Vector2(b).distance_squared_to(center))
+	return result
+
+
+func _finish_extraction(w: Worker) -> void:
+	_reserved_deposits.erase(w.goal_cell)
+	var dep_id: String = _world.get_deposit_id(w.goal_cell)
+	var res_id: String = GameData.get_deposit(dep_id).resource if dep_id != "" else ""
+	var taken: int = _world.take_from_deposit(w.goal_cell, _carry_amount)
+	if taken > 0:
+		w.carry_res = res_id
+		w.carry_amount = taken
+		_go_to_storage(w)
+	else:
+		_go_idle(w, 0.0)  # залежь кончилась раньше — ищем другую
+
+
+func _go_to_storage(w: Worker) -> void:
+	var storage: Building = _world.get_storage(w.owner_id)
+	if storage == null or not _send_to(w, storage.cell, Worker.Step.TO_STORAGE):
+		_go_idle(w, RETRY_DELAY)
+
+
+## Построить путь и отправить рабочего. false — дойти нельзя.
+func _send_to(w: Worker, goal: Vector2i, step: Worker.Step) -> bool:
+	var full: Array[Vector2i] = _pathfinder.find_path_to_adjacent(w.get_cell(), goal)
+	if full.is_empty():
+		return false
+	w.path.clear()
+	for i: int in range(1, full.size()):
+		w.path.append(full[i])
+	w.goal_cell = goal
+	w.step = step
+	w.state = Worker.State.WALKING
+	return true
+
+
+func _move(w: Worker, dt: float) -> void:
+	var budget: float = _walk_speed * dt
+	while budget > 0.0 and not w.path.is_empty():
+		var next: Vector2i = w.path[0]
+		if not _pathfinder.is_walkable(next):
+			# Путь перегородили (поставили здание) — строим заново один раз за кадр.
+			if not _send_to(w, w.goal_cell, w.step):
+				_abort(w)
+			return
+		var target: Vector2 = Vector2(next)
+		var dist: float = w.pos.distance_to(target)
+		if dist <= budget:
+			w.pos = target
+			w.path.remove_at(0)
+			budget -= dist
+		else:
+			w.pos += (target - w.pos) / dist * budget
+			budget = 0.0
+	if w.path.is_empty():
+		_arrive(w)
+
+
+func _arrive(w: Worker) -> void:
+	match w.step:
+		Worker.Step.TO_SITE:
+			var site: Building = w.target_building
+			if _world.has_building(site) and not site.constructed:
+				site.incoming[w.carry_res] = site.incoming.get(w.carry_res, 0) - w.carry_amount
+				site.delivered[w.carry_res] = site.delivered.get(w.carry_res, 0) + w.carry_amount
+				_world.notify_building_changed(site)
+			else:
+				_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)  # стройки уже нет — вернём на склад
+			_drop_cargo(w)
+			_return_home(w)
+		Worker.Step.TO_DEPOSIT:
+			w.state = Worker.State.WORKING
+			w.timer = w.home.def.work_time
+		Worker.Step.TO_STORAGE:
+			_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)
+			_drop_cargo(w)
+			_return_home(w)
+		_:
+			_go_idle(w, 0.0)
+
+
+## Носильщик возвращается к складу, добытчик — к своему зданию.
+func _return_home(w: Worker) -> void:
+	var home: Building = w.home
+	if w.kind == Worker.Kind.CARRIER:
+		home = _world.get_storage(w.owner_id)
+	if home == null or not _send_to(w, home.cell, Worker.Step.TO_HOME):
+		_go_idle(w, 0.0)
+
+
+## Дойти не получилось: снимаем брони и возвращаем груз, ждём и пробуем снова.
+func _abort(w: Worker) -> void:
+	if w.step == Worker.Step.TO_DEPOSIT:
+		_reserved_deposits.erase(w.goal_cell)
+	if w.step == Worker.Step.TO_SITE and w.is_carrying():
+		var site: Building = w.target_building
+		if _world.has_building(site):
+			site.incoming[w.carry_res] = site.incoming.get(w.carry_res, 0) - w.carry_amount
+		_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)
+		_drop_cargo(w)
+	_go_idle(w, RETRY_DELAY)
+
+
+func _drop_cargo(w: Worker) -> void:
+	w.carry_res = ""
+	w.carry_amount = 0
+	w.target_building = null
+
+
+func _go_idle(w: Worker, delay: float) -> void:
+	w.state = Worker.State.IDLE
+	w.step = Worker.Step.NONE
+	w.path.clear()
+	w.timer = delay
+
+
+func _set_status(b: Building, text: String) -> void:
+	if b.status != text:
+		b.status = text
+		_world.notify_building_changed(b)

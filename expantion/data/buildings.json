@@ -1,5 +1,5 @@
 {
-	"_note": "Радиусы территории заданы в GDD. size — клетки [ширина, высота]. buildable=false — нет в меню стройки.",
+	"_note": "Радиусы территории заданы в GDD. size — клетки [ширина, высота]. buildable=false — нет в меню стройки. build_time — секунды стройки после доставки.",
 	"buildings": {
 		"base": {
 			"name": "База",
@@ -8,16 +8,23 @@
 			"territory_radius": 10,
 			"cost": {},
 			"buildable": false,
-			"color": "#d4a72c"
+			"color": "#d4a72c",
+			"build_time": 0,
+			"is_storage": true,
+			"carriers": 3
 		},
 		"house": {
 			"name": "Дом",
 			"letter": "Д",
 			"size": [1, 1],
 			"territory_radius": 3,
-			"cost": {"wood": 3, "stone": 2},
+			"cost": {
+				"wood": 3,
+				"stone": 2
+			},
 			"buildable": true,
-			"color": "#b0703c"
+			"color": "#b0703c",
+			"build_time": 5
 		},
 		"lighthouse": {
 			"_todo": "TODO: баланс — цена маяка временная, в GDD её нет",
@@ -25,9 +32,49 @@
 			"letter": "М",
 			"size": [1, 1],
 			"territory_radius": 7,
-			"cost": {"wood": 5, "stone": 5, "iron": 2},
+			"cost": {
+				"wood": 5,
+				"stone": 5,
+				"iron": 2
+			},
 			"buildable": true,
-			"color": "#e8e8e8"
+			"color": "#e8e8e8",
+			"build_time": 5
+		},
+		"lumberjack": {
+			"_todo": "TODO: баланс — цена, время стройки, радиус и время работы временные",
+			"name": "Лесоруб",
+			"letter": "Л",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {
+				"wood": 2
+			},
+			"buildable": true,
+			"color": "#6b8e3d",
+			"build_time": 5,
+			"extracts": "forest",
+			"workers": 1,
+			"work_radius": 6,
+			"work_time": 3
+		},
+		"quarry": {
+			"_todo": "TODO: баланс — цена, время стройки, радиус и время работы временные",
+			"name": "Каменоломня",
+			"letter": "К",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {
+				"wood": 2
+			},
+			"buildable": true,
+			"color": "#9aa0a6",
+			"build_time": 5,
+			"extracts": "stone",
+			"workers": 1,
+			"work_radius": 6,
+			"work_time": 3
 		}
-	}
+	},
+	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные"
 }

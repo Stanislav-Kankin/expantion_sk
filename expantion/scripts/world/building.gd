@@ -1,6 +1,8 @@
 class_name Building
 extends RefCounted
-## Конкретное здание на карте. Только данные — рисует его BuildingsView.
+## Конкретное здание на карте (или стройплощадка). Только данные — рисует его BuildingsView.
+##
+## Жизнь здания: стройплощадка (ждёт ресурсы) -> стройка идёт (таймер) -> готово (constructed).
 
 var id: int = 0
 var def: BuildingDef = null
@@ -8,6 +10,14 @@ var def: BuildingDef = null
 var owner_id: int = 0
 ## Левая верхняя клетка здания.
 var cell: Vector2i = Vector2i.ZERO
+var constructed: bool = false
+## Стройка: сколько уже принесли и сколько несут прямо сейчас.
+var delivered: Dictionary[String, int] = {}
+var incoming: Dictionary[String, int] = {}
+## Сколько секунд идёт стройка после доставки.
+var build_elapsed: float = 0.0
+## Почему здание простаивает ("" — всё в порядке). Ставит экономика, показывает интерфейс.
+var status: String = ""
 
 
 ## Все клетки, которые занимает здание.
@@ -18,6 +28,33 @@ func get_cells() -> Array[Vector2i]:
 ## Центр здания в координатах клеток (для круга территории).
 func get_center() -> Vector2:
 	return footprint_center(def, cell)
+
+
+## Сколько ещё надо привезти этого ресурса (без учёта того, что уже в пути).
+func get_remaining_need(res_id: String) -> int:
+	return def.cost.get(res_id, 0) - delivered.get(res_id, 0) - incoming.get(res_id, 0)
+
+
+func is_fully_delivered() -> bool:
+	for res_id: String in def.cost:
+		if delivered.get(res_id, 0) < def.cost[res_id]:
+			return false
+	return true
+
+
+## 0..1 — доля доставленных ресурсов.
+func get_delivery_progress() -> float:
+	var total: int = 0
+	var done: int = 0
+	for res_id: String in def.cost:
+		total += def.cost[res_id]
+		done += delivered.get(res_id, 0)
+	return 1.0 if total == 0 else float(done) / total
+
+
+## 0..1 — доля таймера стройки.
+func get_build_progress() -> float:
+	return 1.0 if def.build_time <= 0.0 else clampf(build_elapsed / def.build_time, 0.0, 1.0)
 
 
 static func footprint_cells(d: BuildingDef, origin: Vector2i) -> Array[Vector2i]:

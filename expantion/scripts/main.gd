@@ -5,10 +5,12 @@ extends Node2D
 @onready var _world: WorldState = $World
 @onready var _commands: GameCommands = $Commands
 @onready var _build: BuildController = $BuildController
+@onready var _economy: EconomySystem = $Economy
 @onready var _map: GameMap = $Map
 @onready var _territory_view: TerritoryView = $Views/Territory
 @onready var _buildings_view: BuildingsView = $Views/Buildings
 @onready var _ghost_view: GhostView = $Views/Ghost
+@onready var _workers_view: WorkersView = $Views/Workers
 @onready var _camera: CameraController = $Camera
 @onready var _input: InputRouter = $InputRouter
 @onready var _hud: CanvasLayer = $HUD
@@ -25,9 +27,11 @@ func _ready() -> void:
 	_map.bind_world(_world)
 	_commands.setup(_world)
 	_build.setup(_commands, _world)
+	_economy.setup(_world, _pathfinder)
 	_territory_view.setup(_world, _map.cell_size)
 	_buildings_view.setup(_world, _map.cell_size)
 	_ghost_view.setup(_build, _map.cell_size)
+	_workers_view.setup(_economy, _map.cell_size)
 	_camera.setup(_map.get_bounds())
 	_hud.setup(_world, _build)
 
@@ -61,7 +65,7 @@ func _setup_start() -> void:
 	for res_id: String in start_resources:
 		store.add(res_id, int(start_resources[res_id]))
 	var center: Vector2i = _start_cell()
-	_world.add_building(WorldState.PLAYER_ID, GameData.get_building("base"), center)
+	_world.add_building(WorldState.PLAYER_ID, GameData.get_building("base"), center, true)
 	_camera.position = _map.cell_to_world(center)
 
 

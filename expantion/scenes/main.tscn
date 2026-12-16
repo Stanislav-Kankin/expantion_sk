@@ -11,6 +11,8 @@
 [ext_resource type="Script" uid="uid://do1qbqwcne6ij" path="res://scripts/world/game_commands.gd" id="10_commands"]
 [ext_resource type="Script" uid="uid://dtvsfj7ie82n5" path="res://scripts/build/build_controller.gd" id="11_build"]
 [ext_resource type="Script" uid="uid://cf8ayys3vt8ps" path="res://scripts/views/ghost_view.gd" id="12_ghost"]
+[ext_resource type="Script" path="res://scripts/world/economy_system.gd" id="13_economy"]
+[ext_resource type="Script" path="res://scripts/views/workers_view.gd" id="14_workers"]
 
 [node name="Main" type="Node2D" unique_id=1279913466]
 script = ExtResource("1_main")
@@ -24,6 +26,9 @@ script = ExtResource("10_commands")
 [node name="BuildController" type="Node" parent="." unique_id=527780908]
 script = ExtResource("11_build")
 
+[node name="Economy" type="Node" parent="."]
+script = ExtResource("13_economy")
+
 [node name="Map" parent="." unique_id=1224095389 instance=ExtResource("2_map")]
 
 [node name="Views" type="Node2D" parent="." unique_id=1436565105]
@@ -36,6 +41,9 @@ script = ExtResource("9_buildings")
 
 [node name="Ghost" type="Node2D" parent="Views" unique_id=282935854]
 script = ExtResource("12_ghost")
+
+[node name="Workers" type="Node2D" parent="Views"]
+script = ExtResource("14_workers")
 
 [node name="Camera" type="Camera2D" parent="." unique_id=698359829]
 position = Vector2(389, 185)
