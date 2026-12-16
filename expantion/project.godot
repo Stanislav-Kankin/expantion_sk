@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Config="*res://autoload/config.gd"
+GameData="*res://autoload/game_data.gd"
 GameTime="*res://autoload/game_time.gd"
 EventBus="*res://autoload/event_bus.gd"
 

@@ -1,0 +1,33 @@
+{
+	"_note": "Радиусы территории заданы в GDD. size — клетки [ширина, высота]. buildable=false — нет в меню стройки.",
+	"buildings": {
+		"base": {
+			"name": "База",
+			"letter": "Б",
+			"size": [1, 1],
+			"territory_radius": 10,
+			"cost": {},
+			"buildable": false,
+			"color": "#d4a72c"
+		},
+		"house": {
+			"name": "Дом",
+			"letter": "Д",
+			"size": [1, 1],
+			"territory_radius": 3,
+			"cost": {"wood": 3, "stone": 2},
+			"buildable": true,
+			"color": "#b0703c"
+		},
+		"lighthouse": {
+			"_todo": "TODO: баланс — цена маяка временная, в GDD её нет",
+			"name": "Маяк",
+			"letter": "М",
+			"size": [1, 1],
+			"territory_radius": 7,
+			"cost": {"wood": 5, "stone": 5, "iron": 2},
+			"buildable": true,
+			"color": "#e8e8e8"
+		}
+	}
+}
