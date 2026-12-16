@@ -5,6 +5,9 @@ class_name MapGenerator
 
 static func generate_deposits(world: WorldState, seed_value: int, clear_center: Vector2i, clear_radius: float) -> void:
 	var index: int = 0
+	# Свой генератор случайных чисел с тем же зерном: одно зерно — одна и та же карта и запасы.
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
 	for dep_id: String in GameData.deposit_ids:
 		var dep: DepositDef = GameData.get_deposit(dep_id)
 		var noise: FastNoiseLite = FastNoiseLite.new()
@@ -18,5 +21,5 @@ static func generate_deposits(world: WorldState, seed_value: int, clear_center: 
 				if Vector2(cell).distance_to(Vector2(clear_center)) <= clear_radius:
 					continue
 				if noise.get_noise_2d(x, y) > dep.threshold:
-					world.set_deposit(cell, dep_id, dep.amount)
+					world.set_deposit(cell, dep_id, rng.randi_range(dep.amount_min, dep.amount_max))
 		index += 1

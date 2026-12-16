@@ -122,7 +122,7 @@
 			"produces": {
 				"resource": "food",
 				"amount": 1,
-				"time": 8
+				"time": 5
 			}
 		},
 		"lumberjack": {
@@ -163,7 +163,7 @@
 			"build_time": 5,
 			"extracts": "stone",
 			"work_radius": 6,
-			"work_time": 3,
+			"work_time": 5,
 			"requires_nearby": {
 				"deposit": "stone",
 				"radius": 2

@@ -44,7 +44,7 @@
 	"garbage": {
 		"_todo": "TODO: баланс — житель даёт 1 мусор за per_resident_interval секунд; сколько уносит мусорщик",
 		"per_resident_interval": 45.0,
-		"collector_carry": 5
+		"collector_carry": 10
 	},
 	"workers": {
 		"_todo": "TODO: баланс — скорость ходьбы (клеток в игровую секунду) и груз за ходку",
