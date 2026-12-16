@@ -24,18 +24,55 @@ unique_name_in_owner = true
 mouse_filter = 2
 theme_override_constants/separation = 8
 
+[node name="PriorityButton" type="Button" parent="TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 64)
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+toggle_mode = true
+text = "Работы"
+
+[node name="PriorityPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -150.0
+offset_bottom = -150.0
+grow_vertical = 0
+
+[node name="PriorityList" type="VBoxContainer" parent="PriorityPanel"]
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+
 [node name="ResourceBar" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -16.0
-offset_top = 16.0
+offset_top = 88.0
 offset_right = -16.0
-offset_bottom = 64.0
+offset_bottom = 120.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 20
+
+[node name="PopulationLabel" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -16.0
+offset_top = 30.0
+offset_right = -16.0
+offset_bottom = 60.0
+grow_horizontal = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
 
 [node name="Toast" type="Label" parent="."]
 unique_name_in_owner = true
@@ -43,7 +80,7 @@ visible = false
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_top = 96.0
+offset_top = 140.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)

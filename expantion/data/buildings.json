@@ -11,7 +11,10 @@
 			"color": "#d4a72c",
 			"build_time": 0,
 			"is_storage": true,
-			"carriers": 3
+			"jobs": {
+				"category": "construction",
+				"slots": 3
+			}
 		},
 		"house": {
 			"name": "Дом",
@@ -24,7 +27,11 @@
 			},
 			"buildable": true,
 			"color": "#b0703c",
-			"build_time": 5
+			"build_time": 5,
+			"housing": {
+				"start": 2,
+				"limit": 8
+			}
 		},
 		"lighthouse": {
 			"_todo": "TODO: баланс — цена маяка временная, в GDD её нет",
@@ -54,12 +61,15 @@
 			"color": "#6b8e3d",
 			"build_time": 5,
 			"extracts": "forest",
-			"workers": 1,
 			"work_radius": 6,
 			"work_time": 3,
 			"requires_nearby": {
 				"deposit": "forest",
 				"radius": 2
+			},
+			"jobs": {
+				"category": "extraction",
+				"slots": 1
 			}
 		},
 		"quarry": {
@@ -75,15 +85,19 @@
 			"color": "#9aa0a6",
 			"build_time": 5,
 			"extracts": "stone",
-			"workers": 1,
 			"work_radius": 6,
 			"work_time": 3,
 			"requires_nearby": {
 				"deposit": "stone",
 				"radius": 2
+			},
+			"jobs": {
+				"category": "extraction",
+				"slots": 1
 			}
 		}
 	},
 	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные",
-	"_note_requires": "requires_nearby — где можно ставить: в радиусе radius от здания должна быть хотя бы одна клетка залежи deposit. TODO: баланс — радиус 2 временный"
+	"_note_requires": "requires_nearby — где можно ставить: в радиусе radius от здания должна быть хотя бы одна клетка залежи deposit. TODO: баланс — радиус 2 временный",
+	"_note_jobs": "jobs — рабочие места: категория из job_categories.json и число мест. housing — дом: start жителей сразу (GDD: 2), limit — лимит (GDD: 8)."
 }

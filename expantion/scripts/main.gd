@@ -6,6 +6,7 @@ extends Node2D
 @onready var _commands: GameCommands = $Commands
 @onready var _build: BuildController = $BuildController
 @onready var _economy: EconomySystem = $Economy
+@onready var _population: PopulationSystem = $Population
 @onready var _map: GameMap = $Map
 @onready var _territory_view: TerritoryView = $Views/Territory
 @onready var _buildings_view: BuildingsView = $Views/Buildings
@@ -28,12 +29,13 @@ func _ready() -> void:
 	_commands.setup(_world)
 	_build.setup(_commands, _world)
 	_economy.setup(_world, _pathfinder)
+	_population.setup(_world, _economy)
 	_territory_view.setup(_world, _map.cell_size)
 	_buildings_view.setup(_world, _map.cell_size)
 	_ghost_view.setup(_build, _map.cell_size)
 	_workers_view.setup(_economy, _map.cell_size)
 	_camera.setup(_map.get_bounds())
-	_hud.setup(_world, _build)
+	_hud.setup(_world, _build, _commands, _economy, _population)
 
 	# connect — подписка на сигнал, как callbacks.append(func) в Python.
 	_input.pan_requested.connect(_on_pan)
@@ -58,7 +60,7 @@ func _generate_map() -> void:
 		Config.get_float("map/start_clear_radius", 4.0))
 
 
-## Стартовая расстановка: запас ресурсов и база игрока в центре карты.
+## Стартовая расстановка: запас ресурсов, база игрока в центре карты и дома рядом.
 func _setup_start() -> void:
 	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
 	var start_resources: Dictionary = Config.get_value("start/resources", {})
@@ -66,6 +68,9 @@ func _setup_start() -> void:
 		store.add(res_id, int(start_resources[res_id]))
 	var center: Vector2i = _start_cell()
 	_world.add_building(WorldState.PLAYER_ID, GameData.get_building("base"), center, true)
+	for offset: Array in Config.get_value("population/start_houses", []):
+		var cell: Vector2i = center + Vector2i(int(offset[0]), int(offset[1]))
+		_world.add_building(WorldState.PLAYER_ID, GameData.get_building("house"), cell, true)
 	_camera.position = _map.cell_to_world(center)
 
 

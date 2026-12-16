@@ -13,6 +13,8 @@ signal building_changed(building: Building)
 ## Стройка закончена, здание работает.
 signal building_completed(building: Building)
 signal territory_changed
+## Игрок (или ИИ) поменял порядок приоритетов работ.
+signal priorities_changed(owner_id: int)
 ## Запас в клетке изменился (или клетка выработана — тогда deposit_id пустой).
 signal deposit_changed(cell: Vector2i)
 ## Клетка стала проходимой или непроходимой — для поиска пути.
@@ -33,6 +35,8 @@ var _occupied: Dictionary[Vector2i, int] = {}
 ## TODO: спорные клетки двух фракций — открытый вопрос; пока клетка остаётся за тем, кто занял первым.
 var _territory: Dictionary[Vector2i, int] = {}
 var _stores: Dictionary[int, ResourceStore] = {}
+## Порядок приоритетов работ по фракциям: список id категорий.
+var _job_priorities: Dictionary[int, Array] = {}
 ## Залежи: клетка -> тип (id из deposits.json) и сколько осталось.
 var _deposit_ids: Dictionary[Vector2i, String] = {}
 var _deposit_amounts: Dictionary[Vector2i, int] = {}
@@ -68,6 +72,21 @@ func get_sites() -> Array[Building]:
 func get_storage(owner_id: int) -> Building:
 	var list: Array = _storages.get(owner_id, [])
 	return list[0] if not list.is_empty() else null
+
+
+## Порядок категорий работ фракции (копия — менять через GameCommands).
+func get_job_priorities(owner_id: int) -> Array[String]:
+	var result: Array[String] = []
+	if _job_priorities.has(owner_id):
+		result.assign(_job_priorities[owner_id])
+	else:
+		result.assign(GameData.job_category_ids)
+	return result
+
+
+func set_job_priorities(owner_id: int, order: Array[String]) -> void:
+	_job_priorities[owner_id] = order.duplicate()
+	priorities_changed.emit(owner_id)
 
 
 func notify_building_changed(b: Building) -> void:

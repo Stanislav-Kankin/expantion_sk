@@ -1,6 +1,7 @@
 class_name EconomySystem
 extends Node
 ## Экономика на игровом времени: таймеры строек, носильщики и добытчики.
+## Кто где работает, решает PopulationSystem; здесь — что рабочий делает на своём месте.
 ## Всё считается через GameTime.scaled(delta), поэтому пауза и ускорение действуют и здесь.
 ##
 ## Носильщик: стоит у склада -> находит стройку, которой нужен ресурс со склада ->
@@ -35,7 +36,6 @@ func setup(world: WorldState, pathfinder: Pathfinder) -> void:
 	_pathfinder = pathfinder
 	_walk_speed = Config.get_float("workers/walk_speed", _walk_speed)
 	_carry_amount = Config.get_int("workers/carry_amount", _carry_amount)
-	_world.building_completed.connect(_on_building_completed)
 
 
 func get_workers() -> Array[Worker]:
@@ -65,30 +65,53 @@ func _update_sites(dt: float) -> void:
 			_world.notify_building_changed(site)
 
 
-func _on_building_completed(b: Building) -> void:
-	for i: int in b.def.carriers:
-		_spawn_worker(b, Worker.Kind.CARRIER, i)
-	if b.def.extracts != "":
-		for i: int in b.def.workers:
-			_spawn_worker(b, Worker.Kind.EXTRACTOR, i)
+# --- Назначение рабочих (вызывает PopulationSystem) ---
 
-
-func _spawn_worker(home: Building, kind: Worker.Kind, index: int) -> void:
+## Житель из дома house выходит на работу в здание job.
+func add_worker(house: Building, job: Building) -> Worker:
 	var w: Worker = Worker.new()
 	w.id = _next_worker_id
 	_next_worker_id += 1
-	w.owner_id = home.owner_id
-	w.kind = kind
-	w.home = home
-	w.pos = Vector2(home.cell)
-	# Ставим на свободную соседнюю клетку, разных рабочих — на разные.
-	var free: Array[Vector2i] = []
+	w.owner_id = job.owner_id
+	w.house = house
+	w.pos = Vector2(house.cell)
+	# Выходит на свободную клетку рядом с домом.
 	for offset: Vector2i in SPAWN_OFFSETS:
-		if _pathfinder.is_walkable(home.cell + offset):
-			free.append(home.cell + offset)
-	if not free.is_empty():
-		w.pos = Vector2(free[index % free.size()])
+		if _pathfinder.is_walkable(house.cell + offset):
+			w.pos = Vector2(house.cell + offset)
+			break
 	_workers.append(w)
+	_assign(w, job)
+	return w
+
+
+## Можно ли сейчас перевести рабочего на другую работу (без груза, не посреди дела).
+func can_reassign(w: Worker) -> bool:
+	if w.is_carrying() or w.state == Worker.State.WORKING:
+		return false
+	return w.state == Worker.State.IDLE or w.step in [Worker.Step.TO_HOME, Worker.Step.TO_DEPOSIT]
+
+
+func reassign(w: Worker, job: Building) -> void:
+	if w.step == Worker.Step.TO_DEPOSIT:
+		_reserved_deposits.erase(w.goal_cell)
+	_assign(w, job)
+
+
+func count_workers_at(b: Building) -> int:
+	var n: int = 0
+	for w: Worker in _workers:
+		if w.home == b:
+			n += 1
+	return n
+
+
+func _assign(w: Worker, job: Building) -> void:
+	w.home = job
+	w.kind = Worker.kind_for(job.def)
+	_go_idle(w, 0.0)
+	if not _send_to(w, job.cell, Worker.Step.TO_HOME):
+		_go_idle(w, RETRY_DELAY)
 
 
 # --- Рабочие ---
@@ -113,6 +136,12 @@ func _update_worker(w: Worker, dt: float) -> void:
 
 ## Носильщик у склада ищет стройку (в порядке постановки), которой нужен ресурс со склада.
 func _find_carrier_job(w: Worker) -> void:
+	var storage: Building = _world.get_storage(w.owner_id)
+	if storage == null:
+		return
+	if w.get_cell().distance_to(storage.cell) > 1.5:
+		_send_to(w, storage.cell, Worker.Step.TO_HOME)  # сначала дойти до склада
+		return
 	var store: ResourceStore = _world.get_store(w.owner_id)
 	for site: Building in _world.get_sites():
 		if site.owner_id != w.owner_id:

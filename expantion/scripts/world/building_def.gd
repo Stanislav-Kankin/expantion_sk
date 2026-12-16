@@ -15,12 +15,14 @@ var color: Color = Color.WHITE
 var build_time: float = 0.0
 ## Склад: сюда носят добытое и отсюда берут на стройки.
 var is_storage: bool = false
-## Сколько носильщиков появляется вместе со зданием (временно, до жителей этапа 3).
-var carriers: int = 0
 ## Добыча: id залежи из deposits.json ("" — здание ничего не добывает).
 var extracts: String = ""
-## Сколько добытчиков появляется вместе со зданием (временно, до жителей этапа 3).
-var workers: int = 0
+## Рабочие места: категория (id из job_categories.json) и сколько мест. Занимают жители.
+var job_category: String = ""
+var job_slots: int = 0
+## Жильё: сколько жителей сразу и лимит (0 — не жилое здание).
+var housing_start: int = 0
+var housing_limit: int = 0
 ## Радиус, в котором добытчик ищет залежь.
 var work_radius: float = 0.0
 ## Секунды добычи одной ходки.
@@ -46,9 +48,13 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.color = Color.from_string(str(d.get("color", "#ffffff")), Color.WHITE)
 	def.build_time = float(d.get("build_time", 0))
 	def.is_storage = bool(d.get("is_storage", false))
-	def.carriers = int(d.get("carriers", 0))
 	def.extracts = str(d.get("extracts", ""))
-	def.workers = int(d.get("workers", 0))
+	var jobs: Dictionary = d.get("jobs", {})
+	def.job_category = str(jobs.get("category", ""))
+	def.job_slots = int(jobs.get("slots", 0))
+	var housing: Dictionary = d.get("housing", {})
+	def.housing_start = int(housing.get("start", 0))
+	def.housing_limit = int(housing.get("limit", 0))
 	def.work_radius = float(d.get("work_radius", 0))
 	def.work_time = float(d.get("work_time", 0))
 	var req: Dictionary = d.get("requires_nearby", {})

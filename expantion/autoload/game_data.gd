@@ -4,6 +4,7 @@ extends Node
 const BUILDINGS_PATH: String = "res://data/buildings.json"
 const RESOURCES_PATH: String = "res://data/resources.json"
 const DEPOSITS_PATH: String = "res://data/deposits.json"
+const JOBS_PATH: String = "res://data/job_categories.json"
 
 var _buildings: Dictionary[String, BuildingDef] = {}
 ## id ресурсов в порядке показа в интерфейсе.
@@ -13,6 +14,9 @@ var _resource_colors: Dictionary[String, Color] = {}
 ## id залежей в порядке из файла (порядок важен для генерации карты).
 var deposit_ids: Array[String] = []
 var _deposits: Dictionary[String, DepositDef] = {}
+## Категории работ в порядке по умолчанию.
+var job_category_ids: Array[String] = []
+var _job_category_names: Dictionary[String, String] = {}
 
 
 func _init() -> void:
@@ -28,6 +32,9 @@ func _init() -> void:
 	for dep_id: String in deps:
 		deposit_ids.append(dep_id)
 		_deposits[dep_id] = DepositDef.from_dict(dep_id, deps[dep_id])
+	for c: Dictionary in _load_json(JOBS_PATH).get("categories", []):
+		job_category_ids.append(str(c["id"]))
+		_job_category_names[str(c["id"])] = str(c["name"])
 
 
 func get_building(def_id: String) -> BuildingDef:
@@ -48,6 +55,10 @@ func get_buildable() -> Array[BuildingDef]:
 
 func get_deposit(dep_id: String) -> DepositDef:
 	return _deposits.get(dep_id, null)
+
+
+func job_category_name(cat_id: String) -> String:
+	return _job_category_names.get(cat_id, cat_id)
 
 
 func resource_name(res_id: String) -> String:

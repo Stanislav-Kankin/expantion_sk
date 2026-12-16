@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://cf8ayys3vt8ps" path="res://scripts/views/ghost_view.gd" id="12_ghost"]
 [ext_resource type="Script" path="res://scripts/world/economy_system.gd" id="13_economy"]
 [ext_resource type="Script" path="res://scripts/views/workers_view.gd" id="14_workers"]
+[ext_resource type="Script" path="res://scripts/world/population_system.gd" id="15_population"]
 
 [node name="Main" type="Node2D" unique_id=1279913466]
 script = ExtResource("1_main")
@@ -28,6 +29,9 @@ script = ExtResource("11_build")
 
 [node name="Economy" type="Node" parent="."]
 script = ExtResource("13_economy")
+
+[node name="Population" type="Node" parent="."]
+script = ExtResource("15_population")
 
 [node name="Map" parent="." unique_id=1224095389 instance=ExtResource("2_map")]
 

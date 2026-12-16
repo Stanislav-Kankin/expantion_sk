@@ -16,6 +16,9 @@ var delivered: Dictionary[String, int] = {}
 var incoming: Dictionary[String, int] = {}
 ## Сколько секунд идёт стройка после доставки.
 var build_elapsed: float = 0.0
+## Жилой дом: сколько жителей и сколько секунд копится рост следующего.
+var residents: int = 0
+var growth_elapsed: float = 0.0
 ## Почему здание простаивает ("" — всё в порядке). Ставит экономика, показывает интерфейс.
 var status: String = ""
 

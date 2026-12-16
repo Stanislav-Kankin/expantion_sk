@@ -10,6 +10,9 @@ const TOAST_SECONDS: float = 1.8
 
 var _world: WorldState
 var _build: BuildController
+var _commands: GameCommands
+var _economy: EconomySystem
+var _population: PopulationSystem
 var _speed_buttons: Array[Button] = []
 var _resource_labels: Dictionary[String, Label] = {}
 var _build_buttons: Dictionary[String, Button] = {}
@@ -27,6 +30,10 @@ var _has_selection: bool = false
 @onready var _confirm_button: Button = %ConfirmButton
 @onready var _cancel_button: Button = %CancelButton
 @onready var _toast: Label = %Toast
+@onready var _priority_button: Button = %PriorityButton
+@onready var _priority_panel: PanelContainer = %PriorityPanel
+@onready var _priority_list: VBoxContainer = %PriorityList
+@onready var _population_label: Label = %PopulationLabel
 
 
 func _ready() -> void:
@@ -47,15 +54,23 @@ func _ready() -> void:
 
 
 ## Вызывается из main после создания мира.
-func setup(world: WorldState, build: BuildController) -> void:
+func setup(world: WorldState, build: BuildController, commands: GameCommands,
+		economy: EconomySystem, population: PopulationSystem) -> void:
 	_world = world
 	_build = build
+	_commands = commands
+	_economy = economy
+	_population = population
+
+	_population.changed.connect(_refresh_population)
+	_refresh_population()
+
+	_priority_button.toggled.connect(func(on: bool) -> void: _priority_panel.visible = on)
+	_world.priorities_changed.connect(func(_owner_id: int) -> void: _rebuild_priority_list())
+	_rebuild_priority_list()
 
 	for res_id: String in GameData.resource_ids:
-		var label: Label = Label.new()
-		label.add_theme_font_size_override("font_size", 20)
-		label.add_theme_color_override("font_outline_color", Color.BLACK)
-		label.add_theme_constant_override("outline_size", 6)
+		var label: Label = _make_bar_label()
 		_resource_bar.add_child(label)
 		_resource_labels[res_id] = label
 
@@ -71,7 +86,9 @@ func setup(world: WorldState, build: BuildController) -> void:
 	_cancel_button.pressed.connect(_build.cancel)
 	_world.get_store(WorldState.PLAYER_ID).changed.connect(_refresh_resources)
 	# Сводка обновляется, когда в мире что-то меняется (доставка, прогресс, выработка).
-	var refresh_info: Callable = func(_arg: Variant) -> void: _refresh_info()
+	var refresh_info: Callable = func(_arg: Variant) -> void:
+		_refresh_info()
+		_refresh_population()
 	_world.building_added.connect(refresh_info)
 	_world.building_changed.connect(refresh_info)
 	_world.deposit_changed.connect(refresh_info)
@@ -79,6 +96,14 @@ func setup(world: WorldState, build: BuildController) -> void:
 	_build.ghost_changed.connect(_refresh_build)
 	_refresh_resources()
 	_refresh_build()
+
+
+func _make_bar_label() -> Label:
+	var label: Label = Label.new()
+	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	return label
 
 
 func _make_button(text: String, min_size: Vector2, font_size: int) -> Button:
@@ -116,6 +141,46 @@ func _refresh_resources() -> void:
 	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
 	for res_id: String in _resource_labels:
 		_resource_labels[res_id].text = "%s: %d" % [GameData.resource_name(res_id), store.get_amount(res_id)]
+
+
+func _refresh_population() -> void:
+	var stats: Dictionary = _population.get_stats(WorldState.PLAYER_ID)
+	_population_label.text = "Жители: %d/%d, без работы %d" % [stats["total"], stats["limit"], stats["idle"]]
+
+
+# --- Приоритеты работ ---
+
+## Строки «1. Еда [↑] [↓]». Порядок меняется командой — как сделал бы и ИИ.
+func _rebuild_priority_list() -> void:
+	for child: Node in _priority_list.get_children():
+		child.queue_free()
+	var order: Array[String] = _world.get_job_priorities(WorldState.PLAYER_ID)
+	for i: int in order.size():
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var label: Label = Label.new()
+		label.text = "%d. %s" % [i + 1, GameData.job_category_name(order[i])]
+		label.custom_minimum_size = Vector2(170, 0)
+		label.add_theme_font_size_override("font_size", 22)
+		row.add_child(label)
+		var up: Button = _make_button("↑", Vector2(56, 48), 22)
+		up.disabled = i == 0
+		up.pressed.connect(_move_priority.bind(i, -1))
+		row.add_child(up)
+		var down: Button = _make_button("↓", Vector2(56, 48), 22)
+		down.disabled = i == order.size() - 1
+		down.pressed.connect(_move_priority.bind(i, 1))
+		row.add_child(down)
+		_priority_list.add_child(row)
+
+
+func _move_priority(index: int, direction: int) -> void:
+	var order: Array[String] = _world.get_job_priorities(WorldState.PLAYER_ID)
+	var other: int = index + direction
+	var tmp: String = order[index]
+	order[index] = order[other]
+	order[other] = tmp
+	_commands.set_job_priorities(WorldState.PLAYER_ID, order)
 
 
 func _on_build_button(def_id: String) -> void:
@@ -173,13 +238,21 @@ func _describe_building(b: Building) -> String:
 					parts.append("%s %d/%d" % [GameData.resource_name(res_id), b.delivered.get(res_id, 0), b.def.cost[res_id]])
 			return "%s — стройка, привезли: %s" % [name_text, ", ".join(parts)]
 		return "%s — строится: %d%%" % [name_text, roundi(b.get_build_progress() * 100.0)]
+	var parts: PackedStringArray = []
 	if b.status != "":
-		return "%s — %s" % [name_text, b.status]
-	if b.def.is_storage:
-		return "%s — склад" % name_text
-	if b.def.extracts != "":
-		return "%s — работает" % name_text
-	return name_text
+		parts.append(b.status)
+	elif b.def.is_storage:
+		parts.append("склад")
+	elif b.def.job_slots > 0:
+		parts.append("работает")
+	if b.def.housing_limit > 0:
+		parts.append("жители %d/%d" % [b.residents, _population.get_house_limit(b)])
+	if b.def.job_slots > 0:
+		parts.append("%s: рабочих %d/%d" % [GameData.job_category_name(b.def.job_category),
+			_economy.count_workers_at(b), b.def.job_slots])
+	if parts.is_empty():
+		return name_text
+	return "%s — %s" % [name_text, ", ".join(parts)]
 
 
 ## Всплывающее сообщение: показать и плавно скрыть. Tween — анимация свойства во времени.

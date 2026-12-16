@@ -26,3 +26,15 @@ func place_building(owner_id: int, def_id: String, cell: Vector2i) -> String:
 		return reason
 	_world.add_building(owner_id, GameData.get_building(def_id), cell)
 	return ""
+
+
+## Новый порядок приоритетов работ: должен содержать все категории ровно по одному разу.
+func set_job_priorities(owner_id: int, order: Array[String]) -> String:
+	var expected: Array[String] = GameData.job_category_ids.duplicate()
+	var given: Array[String] = order.duplicate()
+	expected.sort()
+	given.sort()
+	if expected != given:
+		return "Неверный список приоритетов"
+	_world.set_job_priorities(owner_id, order)
+	return ""
