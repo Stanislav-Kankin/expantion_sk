@@ -14,6 +14,9 @@ var _speed_buttons: Array[Button] = []
 var _resource_labels: Dictionary[String, Label] = {}
 var _build_buttons: Dictionary[String, Button] = {}
 var _toast_tween: Tween
+## Клетка, о которой показываем сводку (последний тап вне режима стройки).
+var _selected_cell: Vector2i = Vector2i.ZERO
+var _has_selection: bool = false
 
 ## %Имя — доступ к узлу с флагом «уникальное имя в сцене», путь до него неважен.
 @onready var _pause_button: Button = %PauseButton
@@ -67,6 +70,11 @@ func setup(world: WorldState, build: BuildController) -> void:
 	_confirm_button.pressed.connect(_build.confirm)
 	_cancel_button.pressed.connect(_build.cancel)
 	_world.get_store(WorldState.PLAYER_ID).changed.connect(_refresh_resources)
+	# Сводка обновляется, когда в мире что-то меняется (доставка, прогресс, выработка).
+	var refresh_info: Callable = func(_arg: Variant) -> void: _refresh_info()
+	_world.building_added.connect(refresh_info)
+	_world.building_changed.connect(refresh_info)
+	_world.deposit_changed.connect(refresh_info)
 	_build.state_changed.connect(_refresh_build)
 	_build.ghost_changed.connect(_refresh_build)
 	_refresh_resources()
@@ -130,7 +138,48 @@ func _refresh_build() -> void:
 # --- Сообщения ---
 
 func _on_cell_tapped(cell: Vector2i) -> void:
-	_cell_label.text = "Клетка: %d, %d" % [cell.x, cell.y]
+	_selected_cell = cell
+	_has_selection = true
+	_refresh_info()
+
+
+func _refresh_info() -> void:
+	if _has_selection:
+		_cell_label.text = _describe_cell(_selected_cell)
+
+
+## Сводка по клетке: здание, стройка, залежь или просто клетка.
+func _describe_cell(cell: Vector2i) -> String:
+	var b: Building = _world.get_building_at(cell)
+	if b != null:
+		return _describe_building(b)
+	var dep_id: String = _world.get_deposit_id(cell)
+	if dep_id != "":
+		var dep: DepositDef = GameData.get_deposit(dep_id)
+		return "%s — осталось: %s %d" % [dep.display_name, GameData.resource_name(dep.resource), _world.get_deposit_amount(cell)]
+	var text: String = "Клетка %d, %d" % [cell.x, cell.y]
+	if _world.get_territory_owner(cell) == WorldState.PLAYER_ID:
+		text += " · ваша территория"
+	return text
+
+
+func _describe_building(b: Building) -> String:
+	var name_text: String = b.def.display_name
+	if not b.constructed:
+		if not b.is_fully_delivered():
+			var parts: PackedStringArray = []
+			for res_id: String in GameData.resource_ids:
+				if b.def.cost.has(res_id):
+					parts.append("%s %d/%d" % [GameData.resource_name(res_id), b.delivered.get(res_id, 0), b.def.cost[res_id]])
+			return "%s — стройка, привезли: %s" % [name_text, ", ".join(parts)]
+		return "%s — строится: %d%%" % [name_text, roundi(b.get_build_progress() * 100.0)]
+	if b.status != "":
+		return "%s — %s" % [name_text, b.status]
+	if b.def.is_storage:
+		return "%s — склад" % name_text
+	if b.def.extracts != "":
+		return "%s — работает" % name_text
+	return name_text
 
 
 ## Всплывающее сообщение: показать и плавно скрыть. Tween — анимация свойства во времени.

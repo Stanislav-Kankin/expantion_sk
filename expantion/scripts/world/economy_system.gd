@@ -151,7 +151,7 @@ func _find_extractor_job(w: Worker) -> void:
 			_set_status(w.home, "")
 			return
 	var dep_name: String = GameData.get_deposit(def.extracts).display_name.to_lower()
-	_set_status(w.home, "Рядом нет: %s" % dep_name if candidates.is_empty() else "Не пройти к: %s" % dep_name)
+	_set_status(w.home, "рядом нет: %s" % dep_name if candidates.is_empty() else "не пройти к: %s" % dep_name)
 	if w.get_cell().distance_to(w.home.cell) > 1.5:
 		_send_to(w, w.home.cell, Worker.Step.TO_HOME)
 
