@@ -413,7 +413,10 @@ func _is_near(w: Worker, b: Building) -> bool:
 
 ## Отправить к зданию — к его ближайшей к рабочему клетке.
 func _send_to_building(w: Worker, b: Building, step: Worker.Step) -> bool:
-	return _send_to(w, b.get_nearest_cell(w.get_cell()), step)
+	for cell: Vector2i in _pathfinder.building_targets(b, w.get_cell()):
+		if _send_to(w, cell, step):
+			return true
+	return false
 
 
 ## Построить путь и отправить рабочего. false — дойти нельзя.

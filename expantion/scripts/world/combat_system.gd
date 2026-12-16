@@ -142,13 +142,13 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 		# База уже на 1 HP — пехотинец подходит вплотную, чтобы захватить.
 		if tb.def.capturable and tb.hp <= 1 and u.def.infantry:
 			if dist > _capture_radius and not u.moving:
-				_units.chase(u, tb.get_nearest_cell(u.get_cell()), true)
+				_units.chase_building(u, tb)
 			return
 		if dist <= reach:
 			_units.stop(u)
 			_fire_at_building(u.pos, u.def.damage, tb, u)
 		elif not u.moving:
-			_units.chase(u, tb.get_nearest_cell(u.get_cell()), true)
+			_units.chase_building(u, tb)
 		return
 
 	# Без приказа: стреляем по ближайшему врагу в радиусе — сначала по юнитам, потом по зданиям.

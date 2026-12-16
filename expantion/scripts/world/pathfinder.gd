@@ -36,6 +36,23 @@ func find_path(from: Vector2i, goal: Vector2i) -> Array[Vector2i]:
 	return path
 
 
+## Клетки здания, к которым можно подойти (у клетки есть проходимая соседняя по стороне),
+## от ближней к from к дальней, не больше max_count. Ближайшая клетка здания может быть
+## зажата соседними зданиями — тогда идти надо к другой его стороне.
+func building_targets(b: Building, from: Vector2i, max_count: int = 4) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for cell: Vector2i in b.get_cells():
+		for offset: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if is_walkable(cell + offset):
+				result.append(cell)
+				break
+	result.sort_custom(func(a: Vector2i, c: Vector2i) -> bool:
+		return Vector2(a).distance_squared_to(Vector2(from)) < Vector2(c).distance_squared_to(Vector2(from)))
+	if result.size() > max_count:
+		result.resize(max_count)
+	return result
+
+
 ## Путь до клетки рядом с целью (саму цель — здание или лес — не занимаем).
 ## Первый элемент — стартовая клетка. Пустой массив — дойти нельзя.
 func find_path_to_adjacent(from: Vector2i, goal: Vector2i) -> Array[Vector2i]:

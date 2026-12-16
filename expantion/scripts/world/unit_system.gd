@@ -174,6 +174,14 @@ func chase(u: Unit, goal: Vector2i, to_adjacent: bool) -> bool:
 	return true
 
 
+## Идти к зданию — к той его стороне, к которой есть путь.
+func chase_building(u: Unit, b: Building) -> bool:
+	for cell: Vector2i in _pathfinder.building_targets(b, u.get_cell()):
+		if chase(u, cell, true):
+			return true
+	return false
+
+
 func stop(u: Unit) -> void:
 	u.path.clear()
 	u.moving = false
