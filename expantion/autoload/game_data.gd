@@ -5,6 +5,7 @@ const BUILDINGS_PATH: String = "res://data/buildings.json"
 const RESOURCES_PATH: String = "res://data/resources.json"
 const DEPOSITS_PATH: String = "res://data/deposits.json"
 const JOBS_PATH: String = "res://data/job_categories.json"
+const UNITS_PATH: String = "res://data/units.json"
 
 var _buildings: Dictionary[String, BuildingDef] = {}
 ## id ресурсов в порядке показа в интерфейсе.
@@ -17,6 +18,7 @@ var _deposits: Dictionary[String, DepositDef] = {}
 ## Категории работ в порядке по умолчанию.
 var job_category_ids: Array[String] = []
 var _job_category_names: Dictionary[String, String] = {}
+var _units: Dictionary[String, UnitDef] = {}
 
 
 func _init() -> void:
@@ -35,6 +37,9 @@ func _init() -> void:
 	for c: Dictionary in _load_json(JOBS_PATH).get("categories", []):
 		job_category_ids.append(str(c["id"]))
 		_job_category_names[str(c["id"])] = str(c["name"])
+	var units: Dictionary = _load_json(UNITS_PATH).get("units", {})
+	for unit_id: String in units:
+		_units[unit_id] = UnitDef.from_dict(unit_id, units[unit_id])
 
 
 func get_building(def_id: String) -> BuildingDef:
@@ -51,6 +56,13 @@ func get_buildable() -> Array[BuildingDef]:
 		if def.buildable:
 			result.append(def)
 	return result
+
+
+func get_unit(unit_id: String) -> UnitDef:
+	if not _units.has(unit_id):
+		push_error("Нет юнита в данных: %s" % unit_id)
+		return null
+	return _units[unit_id]
 
 
 func get_deposit(dep_id: String) -> DepositDef:

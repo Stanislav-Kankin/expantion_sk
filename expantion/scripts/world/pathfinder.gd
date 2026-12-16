@@ -25,6 +25,17 @@ func is_walkable(cell: Vector2i) -> bool:
 	return _astar.is_in_boundsv(cell) and not _astar.is_point_solid(cell)
 
 
+## Путь точно до клетки goal (для юнитов). Первый элемент — старт. Пустой — дойти нельзя.
+func find_path(from: Vector2i, goal: Vector2i) -> Array[Vector2i]:
+	if not _astar.is_in_boundsv(from) or not is_walkable(goal):
+		return []
+	var from_solid: bool = _astar.is_point_solid(from)
+	_astar.set_point_solid(from, false)  # юнит мог оказаться в клетке, где потом поставили здание
+	var path: Array[Vector2i] = _astar.get_id_path(from, goal)
+	_astar.set_point_solid(from, from_solid)
+	return path
+
+
 ## Путь до клетки рядом с целью (саму цель — здание или лес — не занимаем).
 ## Первый элемент — стартовая клетка. Пустой массив — дойти нельзя.
 func find_path_to_adjacent(from: Vector2i, goal: Vector2i) -> Array[Vector2i]:

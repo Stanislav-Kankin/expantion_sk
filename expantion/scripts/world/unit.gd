@@ -1,0 +1,20 @@
+class_name Unit
+extends RefCounted
+## Боевой юнит как данные (как Worker): позиция, здоровье, приказ.
+## Логика — в UnitSystem, отрисовка — в UnitsView. Отдельных узлов нет — их будут сотни.
+
+var id: int = 0
+var def: UnitDef = null
+var owner_id: int = 0
+var hp: int = 0
+## Позиция в клетках (дробная). Целые = клетка, рисуется в её центре.
+var pos: Vector2 = Vector2.ZERO
+## Оставшиеся клетки пути (без текущей).
+var path: Array[Vector2i] = []
+## Куда приказано прийти (для перестройки пути, если дорогу перегородили).
+var goal_cell: Vector2i = Vector2i.ZERO
+var moving: bool = false
+
+
+func get_cell() -> Vector2i:
+	return Vector2i(roundi(pos.x), roundi(pos.y))

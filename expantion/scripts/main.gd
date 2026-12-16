@@ -23,6 +23,10 @@ var _last_pointer_pos: Vector2 = Vector2.ZERO
 var _pathfinder: Pathfinder = Pathfinder.new()
 var _missions: MissionSystem = MissionSystem.new()
 var _game_menu: GameMenu = GameMenu.new()
+var _units: UnitSystem = UnitSystem.new()
+var _selection: SelectionController = SelectionController.new()
+var _units_view: UnitsView = UnitsView.new()
+var _box_view: SelectionBoxView = SelectionBoxView.new()
 ## Зерно карты этой партии (для справки в сохранении; залежи сохраняются целиком).
 var _seed: int = 0
 var _autosave_interval: float = 300.0
@@ -42,11 +46,17 @@ func _ready() -> void:
 		_world.load_deposits(save.get("deposits", []))
 	_pathfinder.setup(_world)
 	_map.bind_world(_world)
-	_commands.setup(_world)
+	_units.name = "Units"
+	add_child(_units)
+	_selection.name = "Selection"
+	add_child(_selection)
+	_commands.setup(_world, _units)
 	_build.setup(_commands, _world)
 	_economy.setup(_world, _pathfinder)
 	_population.setup(_world, _economy)
 	_power.setup(_world, _economy)
+	_units.setup(_world, _pathfinder, _economy)
+	_selection.setup(_units, _commands)
 	_missions.name = "Missions"
 	add_child(_missions)
 	_missions.setup(_world, _population)
@@ -55,9 +65,15 @@ func _ready() -> void:
 	_ghost_view.setup(_build, _map.cell_size)
 	_power_view.setup(_power, _build, _map.cell_size)
 	_workers_view.setup(_economy, _map.cell_size)
+	_units_view.name = "Units"
+	$Views.add_child(_units_view)
+	_units_view.setup(_units, _selection, _map.cell_size)
+	_box_view.name = "SelectionBox"
+	$Views.add_child(_box_view)
 	_camera.setup(_map.get_bounds())
 	_hud.setup(_world, _build, _commands, _economy, _population)
 	_hud.set_missions(_missions)
+	_hud.set_army(_units, _selection, _input)
 	_hud.menu_requested.connect(_game_menu.open)
 	add_child(_game_menu)
 	_game_menu.save_requested.connect(_save_to)
@@ -68,8 +84,10 @@ func _ready() -> void:
 	_input.zoom_requested.connect(_on_zoom)
 	_input.tapped.connect(_on_tapped)
 	_input.pointer_moved.connect(_on_pointer_moved)
-	_input.secondary_clicked.connect(func(_pos: Vector2) -> void: _build.cancel())
-	_input.cancel_requested.connect(_build.cancel)
+	_input.secondary_clicked.connect(_on_secondary)
+	_input.cancel_requested.connect(_on_cancel)
+	_input.box_changed.connect(_on_box_changed)
+	_input.box_finished.connect(_on_box_finished)
 	_input.rotate_requested.connect(_build.rotate)
 	_input.pause_toggle_requested.connect(GameTime.toggle_pause)
 	_input.speed_requested.connect(GameTime.set_speed_index)
@@ -129,6 +147,7 @@ func capture_save() -> Dictionary:
 		"economy": _economy.save_state(),
 		"population": _population.save_state(),
 		"missions": _missions.save_state(),
+		"units": _units.save_state(),
 		"camera": {"pos": [_camera.position.x, _camera.position.y], "zoom": _camera.zoom.x},
 		"time": {"speed_index": GameTime.speed_index},
 		"summary": {"population": stats["total"], "base_level": _world.get_main_base_level(WorldState.PLAYER_ID)},
@@ -140,6 +159,7 @@ func _apply_save(save: Dictionary) -> void:
 	_economy.load_state(save.get("economy", {}), id_map)
 	_population.load_state(save.get("population", {}))
 	_missions.load_state(save.get("missions", {}))
+	_units.load_state(save.get("units", {}))
 	var cam: Dictionary = save.get("camera", {})
 	if cam.has("pos"):
 		_camera.position = Vector2(float(cam["pos"][0]), float(cam["pos"][1]))
@@ -197,9 +217,65 @@ func _rehover() -> void:
 		_build.hover(_screen_to_cell(_last_pointer_pos))
 
 
+## Тап/клик левой кнопкой:
+## стройка -> поставить; по своему юниту -> выделить его;
+## на телефоне при выделенном отряде -> приказ идти (на ПК приказ — правой кнопкой);
+## иначе -> снять выделение (ПК) и показать сводку клетки.
 func _on_tapped(screen_pos: Vector2) -> void:
 	var cell: Vector2i = _screen_to_cell(screen_pos)
 	if _build.is_active():
 		_build.tap(cell, _input.last_input_touch)
-	elif _map.is_in_bounds(cell):
+		return
+	var unit: Unit = _selection.pick(_screen_to_cell_pos(screen_pos))
+	if unit != null:
+		_selection.select_one(unit)
+		return
+	if _input.last_input_touch and _selection.has_selection():
+		_order_move(cell)
+		return
+	if not _input.last_input_touch:
+		_selection.clear()
+	if _map.is_in_bounds(cell):
 		EventBus.cell_tapped.emit(cell)
+
+
+## Правая кнопка: отмена стройки или приказ выделенному отряду.
+func _on_secondary(screen_pos: Vector2) -> void:
+	if _build.is_active():
+		_build.cancel()
+	elif _selection.has_selection():
+		_order_move(_screen_to_cell(screen_pos))
+
+
+func _on_cancel() -> void:
+	if _build.is_active():
+		_build.cancel()
+	else:
+		_selection.clear()
+
+
+func _order_move(cell: Vector2i) -> void:
+	var reason: String = _selection.order_move(cell)
+	if reason != "":
+		EventBus.message_shown.emit(reason)
+
+
+## Точка экрана -> дробные координаты клетки (как Unit.pos: целое = клетка).
+func _screen_to_cell_pos(screen_pos: Vector2) -> Vector2:
+	return _camera.screen_to_world(screen_pos) / float(_map.cell_size) - Vector2(0.5, 0.5)
+
+
+func _on_box_changed(start: Vector2, current: Vector2) -> void:
+	if _build.is_active():
+		return
+	var a: Vector2 = _camera.screen_to_world(start)
+	_box_view.show_box(Rect2(a, _camera.screen_to_world(current) - a))
+
+
+func _on_box_finished(start: Vector2, end: Vector2) -> void:
+	_box_view.hide_box()
+	if _build.is_active():
+		return
+	var a: Vector2 = _screen_to_cell_pos(start)
+	_selection.select_rect(Rect2(a, _screen_to_cell_pos(end) - a).abs())
+	_hud.set_box_mode(false)  # на телефоне режим рамки одноразовый — дальше палец снова двигает карту

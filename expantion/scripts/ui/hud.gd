@@ -26,6 +26,14 @@ var _selected_cell: Vector2i = Vector2i.ZERO
 var _has_selection: bool = false
 var _missions: MissionSystem
 var _demolish_button: Button
+var _units: UnitSystem
+var _selection: SelectionController
+var _input: InputRouter
+var _box_mode_button: Button
+var _clear_selection_button: Button
+## Кнопки найма в казарме: id юнита -> кнопка; и «Отменить найм».
+var _train_buttons: Dictionary[String, Button] = {}
+var _cancel_train_button: Button
 ## Первое нажатие «Снести» только просит подтвердить — второе сносит. Здесь id здания.
 var _demolish_confirm_id: int = 0
 var _mission_label: Label
@@ -127,7 +135,8 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_cancel_button.pressed.connect(_build.cancel)
 	_world.get_store(WorldState.PLAYER_ID).changed.connect(func() -> void:
 		_refresh_resources()
-		_refresh_upgrade_button())
+		_refresh_upgrade_button()
+		_refresh_train_buttons())
 	# Сводка обновляется, когда в мире что-то меняется (доставка, прогресс, выработка).
 	var refresh_info: Callable = func(_arg: Variant) -> void:
 		_refresh_info()
@@ -139,6 +148,108 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_build.ghost_changed.connect(_refresh_build)
 	_refresh_resources()
 	_refresh_build()
+
+
+## Армия: счётчик, выделение и найм. Вызывается из main после setup.
+func set_army(units: UnitSystem, selection: SelectionController, input: InputRouter) -> void:
+	_units = units
+	_selection = selection
+	_input = input
+	_units.units_changed.connect(func() -> void:
+		_refresh_population()
+		_refresh_train_buttons())
+
+	# Снизу слева: «Выделение» (рамка пальцем) и «Снять выделение».
+	var bar: HBoxContainer = HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.offset_left = 16.0
+	bar.offset_bottom = -16.0
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bar)
+	_box_mode_button = _make_button("Выделение", Vector2(170, 64), SMALL_FONT_SIZE)
+	_box_mode_button.toggle_mode = true
+	_box_mode_button.toggled.connect(func(on: bool) -> void: _input.box_mode = on)
+	bar.add_child(_box_mode_button)
+	_clear_selection_button = _make_button("", Vector2(200, 64), SMALL_FONT_SIZE)
+	_clear_selection_button.pressed.connect(_selection.clear)
+	bar.add_child(_clear_selection_button)
+	_selection.changed.connect(_refresh_selection)
+	_refresh_selection()
+
+	# Найм в казарме — на месте кнопки «Улучшить» (у казармы уровней нет).
+	var x: float = 16.0
+	for unit_id: String in _all_trainable_units():
+		var button: Button = _make_button("", Vector2(320, 68), SMALL_FONT_SIZE)
+		button.position = Vector2(x, 244)
+		button.visible = false
+		button.pressed.connect(_on_train_pressed.bind(unit_id))
+		add_child(button)
+		_train_buttons[unit_id] = button
+		x += 328.0
+	_cancel_train_button = _make_button("Отменить найм", Vector2(220, 68), SMALL_FONT_SIZE)
+	_cancel_train_button.position = Vector2(x, 244)
+	_cancel_train_button.visible = false
+	_cancel_train_button.pressed.connect(_on_cancel_train_pressed)
+	add_child(_cancel_train_button)
+	_refresh_population()
+
+
+func set_box_mode(on: bool) -> void:
+	if _box_mode_button != null:
+		_box_mode_button.set_pressed_no_signal(on)
+	if _input != null:
+		_input.box_mode = on
+
+
+func _refresh_selection() -> void:
+	var n: int = _selection.get_selected().size()
+	_clear_selection_button.visible = n > 0
+	_clear_selection_button.text = "Снять выделение (%d)" % n
+
+
+## Все юниты, которых где-либо нанимают (для кнопок найма).
+func _all_trainable_units() -> Array[String]:
+	var result: Array[String] = []
+	for def: BuildingDef in GameData.get_buildable():
+		for unit_id: String in def.trains:
+			if not result.has(unit_id):
+				result.append(unit_id)
+	return result
+
+
+func _selected_barracks() -> Building:
+	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
+	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed or b.def.trains.is_empty():
+		return null
+	return b
+
+
+func _refresh_train_buttons() -> void:
+	if _units == null:
+		return
+	var b: Building = _selected_barracks()
+	for unit_id: String in _train_buttons:
+		var button: Button = _train_buttons[unit_id]
+		button.visible = b != null and b.def.trains.has(unit_id)
+		if button.visible:
+			var def: UnitDef = GameData.get_unit(unit_id)
+			button.text = "Нанять: %s\n%s" % [def.display_name, GameData.format_cost(def.cost)]
+			button.disabled = _commands.check_train_unit(WorldState.PLAYER_ID, b, unit_id) != ""
+	_cancel_train_button.visible = b != null and not b.train_queue.is_empty()
+
+
+func _on_train_pressed(unit_id: String) -> void:
+	var reason: String = _commands.train_unit(WorldState.PLAYER_ID, _selected_barracks(), unit_id)
+	if reason != "":
+		_show_toast(reason)
+
+
+func _on_cancel_train_pressed() -> void:
+	var reason: String = _commands.cancel_train_unit(WorldState.PLAYER_ID, _selected_barracks())
+	if reason != "":
+		_show_toast(reason)
 
 
 func set_missions(missions: MissionSystem) -> void:
@@ -205,7 +316,10 @@ func _refresh_resources() -> void:
 
 func _refresh_population() -> void:
 	var stats: Dictionary = _population.get_stats(WorldState.PLAYER_ID)
-	_population_label.text = "Жители: %d/%d, без работы %d" % [stats["total"], stats["limit"], stats["idle"]]
+	_population_label.text = "Жители %d/%d · свободны %d" % [stats["total"], stats["limit"], stats["idle"]]
+	if _units != null:
+		_population_label.text += " · Армия %d/%d" % [_units.get_army_size(WorldState.PLAYER_ID),
+			_units.get_army_limit(WorldState.PLAYER_ID)]
 
 
 # --- Приоритеты работ ---
@@ -276,6 +390,7 @@ func _refresh_info() -> void:
 		_cell_label.text = _describe_cell(_selected_cell)
 	_refresh_upgrade_button()
 	_refresh_demolish_button()
+	_refresh_train_buttons()
 
 
 ## Кнопка «Улучшить» видна, если выбрано своё здание с уровнями ниже максимума.
@@ -372,6 +487,11 @@ func _describe_building(b: Building) -> String:
 			parts.append("не растёт: " + block)
 	if b.def.garbage_capacity > 0:
 		parts.append("мусор %d/%d" % [floori(b.garbage), b.def.garbage_capacity])
+	if not b.def.trains.is_empty() and _units != null:
+		if b.train_queue.is_empty():
+			parts.append("очередь найма пуста")
+		else:
+			parts.append("в очереди %d, найм %d%%" % [b.train_queue.size(), roundi(_units.get_train_progress(b) * 100.0)])
 	if b.def.power_radius > 0.0:
 		parts.append("питает радиус %s" % String.num(b.def.power_radius).replace(".", ","))
 	if b.def.job_slots > 0:

@@ -77,6 +77,8 @@
 			"buildable": true,
 			"color": "#b0703c",
 			"build_time": 5,
+			"_todo_hp": "TODO: баланс — HP черновое",
+			"hp": 100,
 			"housing": {
 				"start": 2,
 				"limit": 8
@@ -96,6 +98,8 @@
 			"buildable": true,
 			"color": "#f2d13d",
 			"build_time": 5,
+			"_todo_hp": "TODO: баланс — HP черновое",
+			"hp": 150,
 			"needs_power": false,
 			"power_radius": 12.75,
 			"jobs": {
@@ -117,6 +121,8 @@
 			"buildable": true,
 			"color": "#c8b560",
 			"build_time": 5,
+			"_todo_hp": "TODO: баланс — HP черновое",
+			"hp": 100,
 			"jobs": {
 				"category": "food",
 				"slots": 1
@@ -139,6 +145,8 @@
 			"buildable": true,
 			"color": "#6b8e3d",
 			"build_time": 5,
+			"_todo_hp": "TODO: баланс — HP черновое",
+			"hp": 150,
 			"extracts": "forest",
 			"work_radius": 6,
 			"work_time": 3,
@@ -163,6 +171,8 @@
 			"buildable": true,
 			"color": "#9aa0a6",
 			"build_time": 5,
+			"_todo_hp": "TODO: баланс — HP черновое",
+			"hp": 150,
 			"extracts": "stone",
 			"work_radius": 6,
 			"work_time": 5,
@@ -188,7 +198,9 @@
 			},
 			"buildable": true,
 			"color": "#e8e8e8",
-			"build_time": 5
+			"build_time": 5,
+			"_todo_hp": "TODO: баланс — HP черновое",
+			"hp": 200
 		},
 		"landfill": {
 			"_todo": "TODO: баланс — цена и время стройки временные",
@@ -203,12 +215,37 @@
 			"buildable": true,
 			"color": "#6e5a4a",
 			"build_time": 5,
+			"_todo_hp": "TODO: баланс — HP черновое",
+			"hp": 150,
 			"is_landfill": true,
 			"jobs": {
 				"category": "garbage",
 				"min": 4,
 				"slots": 8
 			}
+		},
+		"barracks": {
+			"_note": "Решение автора: 2×2, ровно 2 рабочих, вмещает 8 солдат (лимит армии = 8 × число казарм)",
+			"_todo": "TODO: баланс — цена, время стройки и HP черновые",
+			"name": "Казарма",
+			"letter": "Кз",
+			"size": [2, 2],
+			"territory_radius": 0,
+			"cost": {
+				"wood": 10,
+				"stone": 10
+			},
+			"buildable": true,
+			"color": "#8a4b3c",
+			"build_time": 10,
+			"hp": 400,
+			"jobs": {
+				"category": "military",
+				"min": 2,
+				"slots": 2
+			},
+			"trains": ["rifleman"],
+			"army_capacity": 8
 		}
 	},
 	"_note_sizes": "Размеры и рабочие места заданы автором. Неквадратные здания можно поворачивать на 90°."

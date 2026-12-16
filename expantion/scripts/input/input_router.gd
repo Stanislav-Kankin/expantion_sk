@@ -20,6 +20,9 @@ signal secondary_clicked(screen_pos: Vector2)
 signal cancel_requested
 ## R — повернуть здание в режиме стройки.
 signal rotate_requested
+## Рамка выделения: ЛКМ с протяжкой на ПК, палец в режиме «Выделение» на телефоне.
+signal box_changed(start_screen: Vector2, current_screen: Vector2)
+signal box_finished(start_screen: Vector2, end_screen: Vector2)
 signal pause_toggle_requested
 signal speed_requested(index: int)
 
@@ -32,6 +35,8 @@ var _tap_max_time_ms: int = 350
 var _mouse_enabled: bool = true
 ## Последний ввод был пальцем? Нужен, чтобы на телефоне просить подтверждение стройки.
 var last_input_touch: bool = false
+## Режим «Выделение» (кнопка в HUD): один палец рисует рамку вместо сдвига карты.
+var box_mode: bool = false
 
 ## Активные пальцы: индекс касания -> позиция на экране.
 var _touches: Dictionary[int, Vector2] = {}
@@ -43,6 +48,10 @@ var _middle_dragging: bool = false
 var _tap_active: bool = false
 var _tap_start_pos: Vector2 = Vector2.ZERO
 var _tap_start_ms: int = 0
+## Рамка: где начали и идёт ли она сейчас.
+var _box_start: Vector2 = Vector2.ZERO
+var _box_active: bool = false
+var _left_down: bool = false
 
 
 func _ready() -> void:
@@ -86,12 +95,17 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 		_touches[event.index] = event.position
 		if _touches.size() == 1:
 			_start_tap(event.position)
+			_box_start = event.position
 		else:
+			_box_active = false  # второй палец — щипок, рамку бросаем
 			_tap_active = false  # второй палец — это уже щипок, не тап
 		_reset_pinch()
 	else:
 		if _touches.size() == 1 and _is_tap(event.position):
 			tapped.emit(event.position)
+		elif _touches.size() == 1 and _box_active:
+			box_finished.emit(_box_start, event.position)
+		_box_active = false
 		_touches.erase(event.index)
 		_tap_active = false
 		_reset_pinch()
@@ -101,7 +115,12 @@ func _on_drag(event: InputEventScreenDrag) -> void:
 	_touches[event.index] = event.position
 	if _touches.size() == 1:
 		_update_tap(event.position)
-		pan_requested.emit(event.relative)
+		if box_mode:
+			if not _tap_active:
+				_box_active = true
+				box_changed.emit(_box_start, event.position)
+		else:
+			pan_requested.emit(event.relative)
 		return
 	# Два пальца: зум по изменению расстояния, сдвиг по движению центра.
 	var points: Array[Vector2] = _touches.values()
@@ -144,12 +163,17 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			if not _mouse_enabled:
 				return
+			_left_down = event.pressed
 			if event.pressed:
 				_start_tap(event.position)
+				_box_start = event.position
 			else:
 				if _is_tap(event.position):
 					tapped.emit(event.position)
+				elif _box_active:
+					box_finished.emit(_box_start, event.position)
 				_tap_active = false
+				_box_active = false
 
 
 func _on_mouse_motion(event: InputEventMouseMotion) -> void:
@@ -161,6 +185,10 @@ func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 		pan_requested.emit(event.relative)
 	if _tap_active:
 		_update_tap(event.position)
+	# ЛКМ протянули дальше порога тапа — это рамка выделения.
+	if _left_down and not _tap_active:
+		_box_active = true
+		box_changed.emit(_box_start, event.position)
 
 
 # --- Клавиатура ---

@@ -345,6 +345,7 @@ func save_state() -> Dictionary:
 			"garbage": b.garbage, "level": b.level, "hp": b.hp, "upgrading": b.upgrading,
 			"upgrade_elapsed": b.upgrade_elapsed, "powered": b.powered,
 			"depleted_elapsed": b.depleted_elapsed,
+			"train_queue": b.train_queue, "train_elapsed": b.train_elapsed,
 		})
 	var stores: Dictionary = {}
 	for owner_id: int in _stores:
@@ -380,7 +381,10 @@ func load_state(data: Dictionary) -> Dictionary:
 		b.growth_elapsed = float(bd.get("growth_elapsed", 0))
 		b.garbage = float(bd.get("garbage", 0))
 		b.level = int(bd.get("level", 1))
-		b.hp = int(bd.get("hp", b.hp))
+		if int(bd.get("hp", 0)) > 0:  # в старых сохранениях у зданий без уровней HP был 0
+			b.hp = int(bd["hp"])
+		b.train_queue.assign(bd.get("train_queue", []))
+		b.train_elapsed = float(bd.get("train_elapsed", 0))
 		# Питание пересчитается системой энергии, но до первого пересчёта дома не должны «обесточиться».
 		b.powered = bool(bd.get("powered", false))
 		b.depleted_elapsed = float(bd.get("depleted_elapsed", 0))
@@ -398,6 +402,9 @@ func load_state(data: Dictionary) -> Dictionary:
 	for key: String in priorities:
 		var order: Array[String] = []
 		order.assign(priorities[key])
+		for cat_id: String in GameData.job_category_ids:  # новые категории из обновлений игры — в конец
+			if not order.has(cat_id):
+				order.append(cat_id)
 		set_job_priorities(int(key), order)
 	var hungry: Dictionary = data.get("hungry", {})
 	for key: String in hungry:

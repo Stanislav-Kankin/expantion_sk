@@ -43,6 +43,12 @@ var produce_time: float = 0.0
 ## Дом: сколько мусора вмещает. Полигон: здание-свалка, куда мусорщики несут мусор.
 var garbage_capacity: int = 0
 var is_landfill: bool = false
+## HP здания без уровней (у базы HP берётся из levels).
+var hp: int = 100
+## Каких юнитов можно нанять в этом здании (id из units.json).
+var trains: Array[String] = []
+## Сколько солдат добавляет к лимиту армии (казарма — 8).
+var army_capacity: int = 0
 ## Можно ли снести командой игрока (база — нельзя).
 var demolishable: bool = true
 ## Уровни (база): по элементу на уровень, начиная с 1-го: {hp, cost, time}.
@@ -64,7 +70,7 @@ func get_max_level() -> int:
 
 func get_level_hp(level: int) -> int:
 	if levels.is_empty():
-		return 0
+		return hp
 	return int(levels[clampi(level, 1, levels.size()) - 1].get("hp", 0))
 
 
@@ -119,6 +125,10 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.garbage_capacity = int(d.get("garbage_capacity", 0))
 	def.is_landfill = bool(d.get("is_landfill", false))
 	def.demolishable = bool(d.get("demolishable", true))
+	def.hp = int(d.get("hp", def.hp))
+	for unit_id: Variant in d.get("trains", []):
+		def.trains.append(str(unit_id))
+	def.army_capacity = int(d.get("army_capacity", 0))
 	for lvl: Dictionary in d.get("levels", []):
 		def.levels.append(lvl)
 	var req: Dictionary = d.get("requires_nearby", {})

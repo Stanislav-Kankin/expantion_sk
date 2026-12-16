@@ -4,10 +4,12 @@ extends Node
 ## Каждая команда сама всё проверяет и возвращает "" при успехе или причину отказа текстом.
 
 var _world: WorldState
+var _units: UnitSystem
 
 
-func setup(world: WorldState) -> void:
+func setup(world: WorldState, units: UnitSystem) -> void:
 	_world = world
+	_units = units
 
 
 ## Проверка без выполнения — для призрака здания и подсказок.
@@ -73,6 +75,54 @@ func demolish_building(owner_id: int, b: Building) -> String:
 	for res_id: String in refund:
 		store.add(res_id, refund[res_id])
 	_world.remove_building(b)
+	return ""
+
+
+# --- Армия ---
+
+## Проверка найма юнита в здании (казарме). "" — можно.
+func check_train_unit(owner_id: int, b: Building, unit_id: String) -> String:
+	var reason: String = _units.check_train(owner_id, b, unit_id)
+	if reason != "":
+		return reason
+	var missing: Dictionary[String, int] = _world.get_store(owner_id).get_missing(GameData.get_unit(unit_id).cost)
+	if not missing.is_empty():
+		return "Не хватает: " + GameData.format_cost(missing)
+	return ""
+
+
+## Поставить юнита в очередь найма. Цена списывается сразу (ресурсы уже на складе).
+func train_unit(owner_id: int, b: Building, unit_id: String) -> String:
+	var reason: String = check_train_unit(owner_id, b, unit_id)
+	if reason != "":
+		return reason
+	_world.get_store(owner_id).spend(GameData.get_unit(unit_id).cost)
+	_units.enqueue(b, unit_id)
+	return ""
+
+
+## Убрать последнего из очереди найма — цена возвращается целиком.
+func cancel_train_unit(owner_id: int, b: Building) -> String:
+	if b == null or b.owner_id != owner_id or b.train_queue.is_empty():
+		return "Очередь пуста"
+	var unit_id: String = _units.dequeue_last(b)
+	var cost: Dictionary[String, int] = GameData.get_unit(unit_id).cost
+	for res_id: String in cost:
+		_world.get_store(owner_id).add(res_id, cost[res_id])
+	return ""
+
+
+## Приказ отряду идти к клетке. Чужих юнитов команда не двигает.
+func move_units(owner_id: int, units: Array[Unit], cell: Vector2i) -> String:
+	if not _world.is_in_bounds(cell):
+		return "За краем карты"
+	var own: Array[Unit] = []
+	for u: Unit in units:
+		if u.owner_id == owner_id and _units.get_units().has(u):
+			own.append(u)
+	if own.is_empty():
+		return "Нет юнитов"
+	_units.move_units(own, cell)
 	return ""
 
 
