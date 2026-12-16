@@ -39,6 +39,17 @@ func _ready() -> void:
 	EventBus.cell_tapped.connect(_on_cell_tapped)
 
 
+## Сменить размер карты (сохранение со своим размером). Землю перерисовываем заново.
+func set_size(new_width: int, new_height: int) -> void:
+	if new_width == width and new_height == height:
+		return
+	width = new_width
+	height = new_height
+	_ground.clear()
+	_deposits.clear()
+	_fill_ground()
+
+
 ## Показать залежи мира и следить за их выработкой.
 func bind_world(world: WorldState) -> void:
 	_world = world

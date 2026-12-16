@@ -30,6 +30,8 @@ var _box_view: SelectionBoxView = SelectionBoxView.new()
 var _combat: CombatSystem = CombatSystem.new()
 var _shots_view: ShotsView = ShotsView.new()
 var _radius_view: RadiusView = RadiusView.new()
+## Размер карты в сохранениях до этапа 6 (тогда он не записывался).
+const OLD_MAP_SIZE: int = 128
 ## Зерно карты этой партии (для справки в сохранении; залежи сохраняются целиком).
 var _seed: int = 0
 var _autosave_interval: float = 300.0
@@ -40,6 +42,10 @@ func _ready() -> void:
 	# GameSession — автозагрузка: меню положило туда, загружать ли сохранение или начать новую игру.
 	var save: Dictionary = GameSession.pending_load
 	GameSession.pending_load = {}
+	if not save.is_empty():
+		# Размер карты — из сохранения; в старых сохранениях его нет, тогда были 128×128.
+		var map_size: Dictionary = save.get("map", {"width": OLD_MAP_SIZE, "height": OLD_MAP_SIZE})
+		_map.set_size(int(map_size["width"]), int(map_size["height"]))
 	_world.setup(_map.width, _map.height)
 	if save.is_empty():
 		_seed = GameSession.new_game_seed if GameSession.new_game_seed != 0 else Config.get_int("map/seed", 0)
@@ -185,6 +191,7 @@ func capture_save() -> Dictionary:
 	var stats: Dictionary = _population.get_stats(WorldState.PLAYER_ID)
 	return {
 		"seed": _seed,
+		"map": {"width": _map.width, "height": _map.height},
 		"deposits": _world.save_deposits(),
 		"world": world,
 		"economy": _economy.save_state(),
