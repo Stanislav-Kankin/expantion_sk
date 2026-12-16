@@ -12,6 +12,8 @@ signal building_added(building: Building)
 signal building_changed(building: Building)
 ## Стройка закончена, здание работает.
 signal building_completed(building: Building)
+## Здание убрано с карты (снесено или разрушено). Объект ещё жив — можно прочитать поля.
+signal building_removed(building: Building)
 signal territory_changed
 ## Фракция начала или перестала голодать.
 signal hunger_changed(owner_id: int)
@@ -256,16 +258,17 @@ func complete_building(b: Building) -> void:
 		if not _storages.has(b.owner_id):
 			_storages[b.owner_id] = []
 		_storages[b.owner_id].append(b)
-	_claim_territory(b.owner_id, b.get_center(), b.def.territory_radius)
+	if _claim_territory(b.owner_id, b.get_center(), b.def.territory_radius):
+		territory_changed.emit()
 	building_completed.emit(b)
 	building_changed.emit(b)
 
 
 ## Круг: клетка входит, если расстояние между центрами не больше радиуса.
 ## Перебираем только квадрат вокруг здания, не всю карту.
-func _claim_territory(owner_id: int, center: Vector2, radius: float) -> void:
+func _claim_territory(owner_id: int, center: Vector2, radius: float) -> bool:
 	if radius <= 0.0:
-		return
+		return false
 	var r2: float = radius * radius
 	var r: int = ceili(radius)
 	var changed: bool = false
@@ -277,8 +280,38 @@ func _claim_territory(owner_id: int, center: Vector2, radius: float) -> void:
 			if Vector2(cell).distance_squared_to(center) <= r2:
 				_territory[cell] = owner_id
 				changed = true
-	if changed:
-		territory_changed.emit()
+	return changed
+
+
+## Убрать здание: освободить клетки, снять со складов и строек, пересчитать территорию.
+## Снаружи — через GameCommands (снос) или бой/экономику (разрушение).
+func remove_building(b: Building) -> void:
+	if not has_building(b):
+		return
+	_buildings.erase(b.id)
+	_sites.erase(b)
+	_upgrading.erase(b)
+	if _storages.has(b.owner_id):
+		_storages[b.owner_id].erase(b)
+	for cell: Vector2i in b.get_cells():
+		_occupied.erase(cell)
+		passability_changed.emit(cell, is_passable(cell))
+	if b.constructed and b.def.territory_radius > 0.0:
+		_rebuild_territory()
+	building_removed.emit(b)
+
+
+## Территория заново из всех готовых зданий в порядке постройки (id) —
+## так спорные клетки остаются за тем, кто занял первым.
+func _rebuild_territory() -> void:
+	_territory.clear()
+	var ids: Array = _buildings.keys()
+	ids.sort()
+	for b_id: int in ids:
+		var b: Building = _buildings[b_id]
+		if b.constructed:
+			_claim_territory(b.owner_id, b.get_center(), b.def.territory_radius)
+	territory_changed.emit()
 
 
 # --- Сохранение ---
@@ -311,6 +344,7 @@ func save_state() -> Dictionary:
 			"build_elapsed": b.build_elapsed, "residents": b.residents, "growth_elapsed": b.growth_elapsed,
 			"garbage": b.garbage, "level": b.level, "hp": b.hp, "upgrading": b.upgrading,
 			"upgrade_elapsed": b.upgrade_elapsed, "powered": b.powered,
+			"depleted_elapsed": b.depleted_elapsed,
 		})
 	var stores: Dictionary = {}
 	for owner_id: int in _stores:
@@ -349,6 +383,7 @@ func load_state(data: Dictionary) -> Dictionary:
 		b.hp = int(bd.get("hp", b.hp))
 		# Питание пересчитается системой энергии, но до первого пересчёта дома не должны «обесточиться».
 		b.powered = bool(bd.get("powered", false))
+		b.depleted_elapsed = float(bd.get("depleted_elapsed", 0))
 		if bool(bd.get("upgrading", false)):
 			start_upgrade(b)
 			b.upgrade_elapsed = float(bd.get("upgrade_elapsed", 0))

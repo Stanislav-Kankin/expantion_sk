@@ -40,6 +40,10 @@ var _walk_speed: float = 2.0
 var _carry_amount: int = 1
 var _garbage_carry: int = 5
 var _hungry_factor: float = 0.5
+var _depleted_destroy_time: float = 15.0
+## Накопленное игровое время до следующей проверки выработанных добытчиков.
+var _depletion_timer: float = 0.0
+const DEPLETION_CHECK_INTERVAL: float = 1.0
 
 
 func setup(world: WorldState, pathfinder: Pathfinder) -> void:
@@ -49,6 +53,8 @@ func setup(world: WorldState, pathfinder: Pathfinder) -> void:
 	_carry_amount = Config.get_int("workers/carry_amount", _carry_amount)
 	_garbage_carry = Config.get_int("garbage/collector_carry", _garbage_carry)
 	_hungry_factor = Config.get_float("food/hungry_work_factor", _hungry_factor)
+	_depleted_destroy_time = Config.get_float("buildings/depleted_destroy_time", _depleted_destroy_time)
+	_world.building_removed.connect(_on_building_removed)
 
 
 func get_workers() -> Array[Worker]:
@@ -61,6 +67,10 @@ func _process(delta: float) -> void:
 		return  # пауза
 	_update_sites(dt)
 	_update_upgrades(dt)
+	_depletion_timer += dt
+	if _depletion_timer >= DEPLETION_CHECK_INTERVAL:
+		_check_depleted(_depletion_timer)
+		_depletion_timer = 0.0
 	for w: Worker in _workers:
 		var factor: float = _hungry_factor if _world.is_hungry(w.owner_id) else 1.0
 		_update_worker(w, dt * factor)
@@ -87,6 +97,45 @@ func _update_upgrades(dt: float) -> void:
 			_world.finish_upgrade(b)
 		else:
 			_world.notify_building_changed(b)
+
+
+## Добывающее здание без единой клетки своей залежи в рабочем радиусе сносится через
+## depleted_destroy_time секунд (решение автора). Ресурсы появились снова — отсчёт сбрасывается.
+func _check_depleted(elapsed: float) -> void:
+	for b: Building in _world.get_buildings():
+		if not b.constructed or b.def.extracts == "":
+			continue
+		if _world.has_deposit_near(b.get_center(), b.def.work_radius, b.def.extracts):
+			if b.depleted_elapsed > 0.0:
+				b.depleted_elapsed = 0.0
+				_world.notify_building_changed(b)
+			continue
+		b.depleted_limit = _depleted_destroy_time
+		b.depleted_elapsed += elapsed
+		if b.depleted_elapsed >= _depleted_destroy_time:
+			if b.owner_id == WorldState.PLAYER_ID:
+				EventBus.message_shown.emit("%s снесён: ресурсы вокруг кончились" % b.def.display_name)
+			_world.remove_building(b)
+		else:
+			_world.notify_building_changed(b)
+
+
+## Здание исчезло: его рабочие и жители (если это дом) уходят, груз возвращается на склад.
+func _on_building_removed(b: Building) -> void:
+	for w: Worker in _workers.duplicate():
+		if w.home == b or w.house == b:
+			_remove_worker(w)
+	_reserved_houses.erase(b.id)
+
+
+func _remove_worker(w: Worker) -> void:
+	_release_reservations(w)
+	if w.is_carrying() and w.carry_res != GARBAGE:
+		if w.step == Worker.Step.TO_SITE and w.target_building != null and _world.has_building(w.target_building):
+			var site: Building = w.target_building
+			site.incoming[w.carry_res] = site.incoming.get(w.carry_res, 0) - w.carry_amount
+		_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)
+	_workers.erase(w)
 
 
 # --- Назначение рабочих (вызывает PopulationSystem) ---

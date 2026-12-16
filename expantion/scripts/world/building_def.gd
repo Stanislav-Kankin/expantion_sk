@@ -43,6 +43,8 @@ var produce_time: float = 0.0
 ## Дом: сколько мусора вмещает. Полигон: здание-свалка, куда мусорщики несут мусор.
 var garbage_capacity: int = 0
 var is_landfill: bool = false
+## Можно ли снести командой игрока (база — нельзя).
+var demolishable: bool = true
 ## Уровни (база): по элементу на уровень, начиная с 1-го: {hp, cost, time}.
 var levels: Array[Dictionary] = []
 
@@ -116,6 +118,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.produce_time = float(prod.get("time", 0))
 	def.garbage_capacity = int(d.get("garbage_capacity", 0))
 	def.is_landfill = bool(d.get("is_landfill", false))
+	def.demolishable = bool(d.get("demolishable", true))
 	for lvl: Dictionary in d.get("levels", []):
 		def.levels.append(lvl)
 	var req: Dictionary = d.get("requires_nearby", {})

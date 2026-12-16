@@ -41,6 +41,41 @@ func set_job_priorities(owner_id: int, order: Array[String]) -> String:
 	return ""
 
 
+## Можно ли снести здание. "" — можно.
+func check_demolish(owner_id: int, b: Building) -> String:
+	if b == null or not _world.has_building(b) or b.owner_id != owner_id:
+		return "Это не ваше здание"
+	if not b.def.demolishable:
+		return "Это здание снести нельзя"
+	return ""
+
+
+## Что вернётся на склад при сносе: доля стоимости готового здания
+## или доля уже привезённого на стройку (округление вниз).
+func get_demolish_refund(b: Building) -> Dictionary[String, int]:
+	var share: float = Config.get_float("buildings/demolish_refund", 0.25)
+	var base: Dictionary[String, int] = b.def.cost if b.constructed else b.delivered
+	var refund: Dictionary[String, int] = {}
+	for res_id: String in base:
+		var amount: int = floori(base[res_id] * share)
+		if amount > 0:
+			refund[res_id] = amount
+	return refund
+
+
+## Снести здание: часть ресурсов возвращается на склад, клетки освобождаются.
+func demolish_building(owner_id: int, b: Building) -> String:
+	var reason: String = check_demolish(owner_id, b)
+	if reason != "":
+		return reason
+	var refund: Dictionary[String, int] = get_demolish_refund(b)
+	var store: ResourceStore = _world.get_store(owner_id)
+	for res_id: String in refund:
+		store.add(res_id, refund[res_id])
+	_world.remove_building(b)
+	return ""
+
+
 ## Проверка улучшения здания (база: уровни 1–5). "" — можно.
 func check_upgrade(owner_id: int, b: Building) -> String:
 	if b == null or b.owner_id != owner_id or not b.constructed:

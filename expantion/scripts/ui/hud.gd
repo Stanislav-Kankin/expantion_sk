@@ -25,6 +25,9 @@ var _toast_tween: Tween
 var _selected_cell: Vector2i = Vector2i.ZERO
 var _has_selection: bool = false
 var _missions: MissionSystem
+var _demolish_button: Button
+## Первое нажатие «Снести» только просит подтвердить — второе сносит. Здесь id здания.
+var _demolish_confirm_id: int = 0
 var _mission_label: Label
 
 ## %Имя — доступ к узлу с флагом «уникальное имя в сцене», путь до него неважен.
@@ -64,14 +67,14 @@ func _ready() -> void:
 
 	# Строка текущей задачи — справа под ресурсами.
 	_mission_label = _make_bar_label()
-	_mission_label.add_theme_font_size_override("font_size", 22)
+	_mission_label.add_theme_font_size_override("font_size", 20)
 	_mission_label.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
 	_mission_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_mission_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_mission_label.offset_left = -16.0
 	_mission_label.offset_right = -16.0
-	_mission_label.offset_top = 128.0
+	_mission_label.offset_top = 58.0
 	add_child(_mission_label)
 	GameTime.speed_changed.connect(_on_speed_changed)
 	EventBus.cell_tapped.connect(_on_cell_tapped)
@@ -110,6 +113,14 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 
 	_build_button.toggled.connect(func(on: bool) -> void: _build_panel.visible = on)
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
+	_demolish_button = _make_button("Снести", Vector2(220, 68), SMALL_FONT_SIZE)
+	_demolish_button.position = Vector2(352, 168)
+	_demolish_button.visible = false
+	_demolish_button.pressed.connect(_on_demolish_pressed)
+	add_child(_demolish_button)
+	_world.building_removed.connect(func(_b: Building) -> void:
+		_refresh_info()
+		_refresh_population())
 	_world.hunger_changed.connect(func(_owner_id: int) -> void: _refresh_resources())
 	_confirm_button.pressed.connect(_build.confirm)
 	_rotate_button.pressed.connect(_build.rotate)
@@ -254,6 +265,7 @@ func _refresh_build() -> void:
 # --- Сообщения ---
 
 func _on_cell_tapped(cell: Vector2i) -> void:
+	_demolish_confirm_id = 0
 	_selected_cell = cell
 	_has_selection = true
 	_refresh_info()
@@ -263,6 +275,7 @@ func _refresh_info() -> void:
 	if _has_selection:
 		_cell_label.text = _describe_cell(_selected_cell)
 	_refresh_upgrade_button()
+	_refresh_demolish_button()
 
 
 ## Кнопка «Улучшить» видна, если выбрано своё здание с уровнями ниже максимума.
@@ -281,6 +294,36 @@ func _refresh_upgrade_button() -> void:
 func _on_upgrade_pressed() -> void:
 	var b: Building = _world.get_building_at(_selected_cell)
 	var reason: String = _commands.upgrade_building(WorldState.PLAYER_ID, b)
+	if reason != "":
+		_show_toast(reason)
+
+
+## «Снести» — для своих зданий, которые можно сносить. Показывает, что вернётся.
+func _refresh_demolish_button() -> void:
+	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
+	if _commands.check_demolish(WorldState.PLAYER_ID, b) != "":
+		_demolish_button.visible = false
+		_demolish_confirm_id = 0
+		return
+	_demolish_button.visible = true
+	var refund: Dictionary[String, int] = _commands.get_demolish_refund(b)
+	var back: String = GameData.format_cost(refund) if not refund.is_empty() else "ничего"
+	if _demolish_confirm_id == b.id:
+		_demolish_button.text = "Точно снести?\nвернётся: %s" % back
+	else:
+		_demolish_button.text = "Снести\nвернётся: %s" % back
+
+
+func _on_demolish_pressed() -> void:
+	var b: Building = _world.get_building_at(_selected_cell)
+	if b == null:
+		return
+	if _demolish_confirm_id != b.id:
+		_demolish_confirm_id = b.id
+		_refresh_demolish_button()
+		return
+	_demolish_confirm_id = 0
+	var reason: String = _commands.demolish_building(WorldState.PLAYER_ID, b)
 	if reason != "":
 		_show_toast(reason)
 

@@ -32,6 +32,7 @@ func setup(world: WorldState, economy: EconomySystem) -> void:
 	_garbage_interval = Config.get_float("garbage/per_resident_interval", _garbage_interval)
 	_world.building_upgraded.connect(func(_b: Building) -> void: changed.emit())
 	_world.building_completed.connect(_on_building_completed)
+	_world.building_removed.connect(_on_building_removed)
 	_world.priorities_changed.connect(func(_owner_id: int) -> void: _assign_timer = 0.0)
 
 
@@ -63,6 +64,13 @@ func _on_building_completed(b: Building) -> void:
 		changed.emit()
 	if b.def.job_slots > 0:
 		_assign_timer = 0.0  # новые места — распределить сразу
+
+
+## Дом снесён — его жители уходят вместе с ним (их рабочих убирает EconomySystem).
+func _on_building_removed(b: Building) -> void:
+	_houses.erase(b)
+	_assign_timer = 0.0
+	changed.emit()
 
 
 func _process(delta: float) -> void:

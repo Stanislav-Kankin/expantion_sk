@@ -21,6 +21,7 @@ func setup(world: WorldState, cell_size: int) -> void:
 	var redraw: Callable = func(_b: Building) -> void: queue_redraw()
 	_world.building_added.connect(redraw)
 	_world.building_changed.connect(redraw)
+	_world.building_removed.connect(redraw)
 	queue_redraw()
 
 

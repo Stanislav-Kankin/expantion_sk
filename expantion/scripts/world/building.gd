@@ -34,6 +34,10 @@ var upgrading: bool = false
 var upgrade_elapsed: float = 0.0
 ## Особая причина простоя от экономики («рядом нет: лес»). "" — нет.
 var status: String = ""
+## Добывающее здание: сколько игровых секунд вокруг нет ресурсов (дойдёт до порога — снос).
+var depleted_elapsed: float = 0.0
+## Через сколько секунд снос без ресурсов (заполняет EconomySystem из конфига, для подсказки).
+var depleted_limit: float = 0.0
 
 
 ## Проблемы готового здания — для «!» на карте и сводки. Пусто — всё работает.
@@ -49,7 +53,9 @@ func get_problems() -> PackedStringArray:
 		problems.append("нет энергии")
 	if def.garbage_capacity > 0 and garbage >= def.garbage_capacity:
 		problems.append("мусор переполнен")
-	if status != "":
+	if depleted_elapsed > 0.0:
+		problems.append("ресурсы кончились, снос через %d с" % ceili(maxf(0.0, depleted_limit - depleted_elapsed)))
+	elif status != "":
 		problems.append(status)
 	return problems
 

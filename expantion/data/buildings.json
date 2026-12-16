@@ -13,6 +13,8 @@
 			"territory_radius": 10,
 			"cost": {},
 			"buildable": false,
+			"_note_demolish": "Базу снести нельзя — её только захватывают (GDD)",
+			"demolishable": false,
 			"color": "#d4a72c",
 			"build_time": 0,
 			"is_storage": true,
