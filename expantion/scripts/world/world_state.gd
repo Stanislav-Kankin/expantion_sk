@@ -193,8 +193,9 @@ func get_store(owner_id: int) -> ResourceStore:
 
 
 ## Можно ли поставить здание сюда по месту (без учёта ресурсов). "" — можно, иначе причина.
-func check_position(owner_id: int, def: BuildingDef, origin: Vector2i) -> String:
-	for cell: Vector2i in Building.footprint_cells(def, origin):
+func check_position(owner_id: int, def: BuildingDef, origin: Vector2i, rotated: bool = false) -> String:
+	var size: Vector2i = def.get_size(rotated)
+	for cell: Vector2i in Building.footprint_cells(size, origin):
 		if not is_in_bounds(cell):
 			return "За краем карты"
 		if _occupied.has(cell):
@@ -204,7 +205,7 @@ func check_position(owner_id: int, def: BuildingDef, origin: Vector2i) -> String
 		if get_territory_owner(cell) != owner_id:
 			return "Не ваша территория"
 	if def.required_deposit != "":
-		var center: Vector2 = Building.footprint_center(def, origin)
+		var center: Vector2 = Building.footprint_center(size, origin)
 		if not has_deposit_near(center, def.required_radius, def.required_deposit):
 			return "Рядом нет: %s" % GameData.get_deposit(def.required_deposit).display_name.to_lower()
 	return ""
@@ -224,13 +225,15 @@ func has_deposit_near(center: Vector2, radius: float, dep_id: String) -> bool:
 
 ## Ставит здание без проверок. Снаружи вызывать через GameCommands
 ## (исключение — стартовая расстановка карты, там constructed = true).
-func add_building(owner_id: int, def: BuildingDef, origin: Vector2i, constructed: bool = false) -> Building:
+func add_building(owner_id: int, def: BuildingDef, origin: Vector2i, constructed: bool = false,
+		rotated: bool = false) -> Building:
 	var b: Building = Building.new()
 	b.id = _next_building_id
 	_next_building_id += 1
 	b.def = def
 	b.owner_id = owner_id
 	b.cell = origin
+	b.rotated = rotated
 	b.hp = def.get_level_hp(1)
 	_buildings[b.id] = b
 	for cell: Vector2i in b.get_cells():

@@ -20,6 +20,8 @@ var extracts: String = ""
 ## Рабочие места: категория (id из job_categories.json) и сколько мест. Занимают жители.
 var job_category: String = ""
 var job_slots: int = 0
+## Минимум рабочих: ниже него здание стоит («мало рабочих»).
+var job_min: int = 0
 ## Жильё: сколько жителей сразу и лимит (0 — не жилое здание).
 var housing_start: int = 0
 var housing_limit: int = 0
@@ -43,6 +45,15 @@ var garbage_capacity: int = 0
 var is_landfill: bool = false
 ## Уровни (база): по элементу на уровень, начиная с 1-го: {hp, cost, time}.
 var levels: Array[Dictionary] = []
+
+
+## Размер с учётом поворота на 90°.
+func get_size(rotated: bool) -> Vector2i:
+	return Vector2i(size.y, size.x) if rotated else size
+
+
+func is_square() -> bool:
+	return size.x == size.y
 
 
 func get_max_level() -> int:
@@ -91,6 +102,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	var jobs: Dictionary = d.get("jobs", {})
 	def.job_category = str(jobs.get("category", ""))
 	def.job_slots = int(jobs.get("slots", 0))
+	def.job_min = int(jobs.get("min", 1 if def.job_slots > 0 else 0))
 	var housing: Dictionary = d.get("housing", {})
 	def.housing_start = int(housing.get("start", 0))
 	def.housing_limit = int(housing.get("limit", 0))

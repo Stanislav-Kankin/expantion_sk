@@ -48,6 +48,7 @@ func _ready() -> void:
 	_input.pointer_moved.connect(_on_pointer_moved)
 	_input.secondary_clicked.connect(func(_pos: Vector2) -> void: _build.cancel())
 	_input.cancel_requested.connect(_build.cancel)
+	_input.rotate_requested.connect(_build.rotate)
 	_input.pause_toggle_requested.connect(GameTime.toggle_pause)
 	_input.speed_requested.connect(GameTime.set_speed_index)
 
@@ -71,7 +72,10 @@ func _setup_start() -> void:
 	for res_id: String in start_resources:
 		store.add(res_id, int(start_resources[res_id]))
 	var center: Vector2i = _start_cell()
-	_world.add_building(WorldState.PLAYER_ID, GameData.get_building("base"), center, true)
+	var base_def: BuildingDef = GameData.get_building("base")
+	@warning_ignore("integer_division")
+	var base_origin: Vector2i = center - Vector2i((base_def.size.x - 1) / 2, (base_def.size.y - 1) / 2)
+	_world.add_building(WorldState.PLAYER_ID, base_def, base_origin, true)
 	for offset: Array in Config.get_value("population/start_houses", []):
 		var cell: Vector2i = center + Vector2i(int(offset[0]), int(offset[1]))
 		_world.add_building(WorldState.PLAYER_ID, GameData.get_building("house"), cell, true)

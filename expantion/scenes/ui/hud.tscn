@@ -140,6 +140,14 @@ grow_vertical = 0
 mouse_filter = 2
 theme_override_constants/separation = 8
 
+[node name="RotateButton" type="Button" parent="ActionBar"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(160, 72)
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Повернуть"
+
 [node name="ConfirmButton" type="Button" parent="ActionBar"]
 unique_name_in_owner = true
 visible = false

@@ -31,6 +31,7 @@ var _has_selection: bool = false
 @onready var _build_button: Button = %BuildButton
 @onready var _build_panel: PanelContainer = %BuildPanel
 @onready var _upgrade_button: Button = %UpgradeButton
+@onready var _rotate_button: Button = %RotateButton
 @onready var _confirm_button: Button = %ConfirmButton
 @onready var _cancel_button: Button = %CancelButton
 @onready var _toast: Label = %Toast
@@ -90,6 +91,7 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
 	_world.hunger_changed.connect(func(_owner_id: int) -> void: _refresh_resources())
 	_confirm_button.pressed.connect(_build.confirm)
+	_rotate_button.pressed.connect(_build.rotate)
 	_cancel_button.pressed.connect(_build.cancel)
 	_world.get_store(WorldState.PLAYER_ID).changed.connect(func() -> void:
 		_refresh_resources()
@@ -213,6 +215,7 @@ func _refresh_build() -> void:
 	for def_id: String in _build_buttons:
 		_build_buttons[def_id].set_pressed_no_signal(def_id == active_id)
 	_cancel_button.visible = _build.is_active()
+	_rotate_button.visible = _build.can_rotate()
 	_confirm_button.visible = _build.awaiting_confirm
 	_confirm_button.disabled = _build.ghost_reason != ""
 
@@ -296,10 +299,13 @@ func _describe_building(b: Building) -> String:
 	if b.def.garbage_capacity > 0:
 		parts.append("мусор %d/%d" % [floori(b.garbage), b.def.garbage_capacity])
 	if b.def.power_radius > 0.0:
-		parts.append("питает радиус %d" % roundi(b.def.power_radius))
+		parts.append("питает радиус %s" % String.num(b.def.power_radius).replace(".", ","))
 	if b.def.job_slots > 0:
-		parts.append("%s: рабочих %d/%d" % [GameData.job_category_name(b.def.job_category),
-			_economy.count_workers_at(b), b.def.job_slots])
+		var slots: String = "%d" % b.def.job_slots
+		if b.def.job_min > 1 and b.def.job_min < b.def.job_slots:
+			slots = "%d (мин. %d)" % [b.def.job_slots, b.def.job_min]
+		parts.append("%s: рабочих %d/%s" % [GameData.job_category_name(b.def.job_category),
+			_economy.count_workers_at(b), slots])
 	if parts.is_empty():
 		return name_text
 	return "%s — %s" % [name_text, ", ".join(parts)]

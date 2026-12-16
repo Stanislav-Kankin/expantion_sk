@@ -11,20 +11,21 @@ func setup(world: WorldState) -> void:
 
 
 ## Проверка без выполнения — для призрака здания и подсказок.
-func check_place_building(owner_id: int, def_id: String, cell: Vector2i) -> String:
+## cell — левая верхняя клетка здания, rotated — повёрнуто на 90°.
+func check_place_building(owner_id: int, def_id: String, cell: Vector2i, rotated: bool = false) -> String:
 	var def: BuildingDef = GameData.get_building(def_id)
 	if def == null or not def.buildable:
 		return "Это здание нельзя построить"
 	# Ресурсы не проверяем: здание ставится в план, а носильщики довезут, когда ресурсы появятся.
-	return _world.check_position(owner_id, def, cell)
+	return _world.check_position(owner_id, def, cell, rotated)
 
 
 ## Ставит стройплощадку. Ресурсы со склада заберут носильщики (EconomySystem).
-func place_building(owner_id: int, def_id: String, cell: Vector2i) -> String:
-	var reason: String = check_place_building(owner_id, def_id, cell)
+func place_building(owner_id: int, def_id: String, cell: Vector2i, rotated: bool = false) -> String:
+	var reason: String = check_place_building(owner_id, def_id, cell, rotated)
 	if reason != "":
 		return reason
-	_world.add_building(owner_id, GameData.get_building(def_id), cell)
+	_world.add_building(owner_id, GameData.get_building(def_id), cell, false, rotated)
 	return ""
 
 

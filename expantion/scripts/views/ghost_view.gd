@@ -16,6 +16,7 @@ func setup(build: BuildController, cell_size: int) -> void:
 	_build = build
 	_cell_size = cell_size
 	_build.ghost_changed.connect(queue_redraw)
+	_build.state_changed.connect(queue_redraw)
 
 
 func _draw() -> void:
@@ -23,10 +24,12 @@ func _draw() -> void:
 		return
 	var def: BuildingDef = _build.active_def
 	var color: Color = OK_COLOR if _build.ghost_reason == "" else BAD_COLOR
-	var rect: Rect2 = Rect2(Vector2(_build.ghost_cell) * _cell_size, Vector2(def.size) * _cell_size)
+	var origin: Vector2i = _build.get_ghost_origin()
+	var size: Vector2i = _build.get_ghost_size()
+	var rect: Rect2 = Rect2(Vector2(origin) * _cell_size, Vector2(size) * _cell_size)
 	draw_rect(rect, color)
 	draw_rect(rect, Color(color, 1.0), false, 2.0)
-	var center: Vector2 = (Building.footprint_center(def, _build.ghost_cell) + Vector2(0.5, 0.5)) * _cell_size
+	var center: Vector2 = (Building.footprint_center(size, origin) + Vector2(0.5, 0.5)) * _cell_size
 	if def.territory_radius > 0.0:
 		draw_arc(center, def.territory_radius * _cell_size, 0.0, TAU, 96, Color(color, 0.9), 2.0)
 	if def.power_radius > 0.0:

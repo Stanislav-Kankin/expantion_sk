@@ -18,6 +18,8 @@ signal pointer_moved(screen_pos: Vector2)
 signal secondary_clicked(screen_pos: Vector2)
 ## Esc — отменить текущее действие.
 signal cancel_requested
+## R — повернуть здание в режиме стройки.
+signal rotate_requested
 signal pause_toggle_requested
 signal speed_requested(index: int)
 
@@ -166,6 +168,8 @@ func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 func _on_key(event: InputEventKey) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		cancel_requested.emit()
+	elif event.is_action_pressed("build_rotate"):
+		rotate_requested.emit()
 	elif event.is_action_pressed("time_pause"):
 		pause_toggle_requested.emit()
 	elif event.is_action_pressed("time_speed_1"):

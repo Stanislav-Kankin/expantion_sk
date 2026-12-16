@@ -129,20 +129,21 @@ func count_workers_at(b: Building) -> int:
 	return n
 
 
-## Дежурит ли в здании хотя бы один оператор (для энергостанции).
+## Дежурят ли в здании операторы в нужном числе (станции нужно не меньше job_min).
 func has_operator_on_duty(b: Building) -> bool:
+	var on_duty: int = 0
 	for w: Worker in _workers:
 		if w.home == b and w.kind == Worker.Kind.OPERATOR and w.state == Worker.State.IDLE \
 				and _is_near(w, b):
-			return true
-	return false
+			on_duty += 1
+	return on_duty > 0 and on_duty >= b.def.job_min
 
 
 func _assign(w: Worker, job: Building) -> void:
 	w.home = job
 	w.kind = Worker.kind_for(job.def)
 	_go_idle(w, 0.0)
-	if not _is_near(w, job) and not _send_to(w, job.cell, Worker.Step.TO_HOME):
+	if not _is_near(w, job) and not _send_to_building(w, job, Worker.Step.TO_HOME):
 		_go_idle(w, RETRY_DELAY)
 
 
@@ -183,7 +184,7 @@ func _find_carrier_job(w: Worker) -> void:
 	if storage == null:
 		return
 	if not _is_near(w, storage):
-		_send_to(w, storage.cell, Worker.Step.TO_HOME)  # сначала дойти до склада
+		_send_to_building(w, storage, Worker.Step.TO_HOME)  # сначала дойти до склада
 		return
 	var store: ResourceStore = _world.get_store(w.owner_id)
 	for site: Building in _world.get_sites():
@@ -194,7 +195,7 @@ func _find_carrier_job(w: Worker) -> void:
 			var have: int = store.get_amount(res_id)
 			if need <= 0 or have <= 0:
 				continue
-			if not _send_to(w, site.cell, Worker.Step.TO_SITE):
+			if not _send_to_building(w, site, Worker.Step.TO_SITE):
 				break  # до этой стройки не дойти — пробуем следующую
 			var amount: int = mini(_carry_amount, mini(need, have))
 			var cost: Dictionary[String, int] = {res_id: amount}
@@ -244,7 +245,7 @@ func _find_producer_job(w: Worker) -> void:
 ## Мусорщик ищет дом своей фракции, где больше всего мусора (не меньше 1).
 func _find_collector_job(w: Worker) -> void:
 	if w.is_carrying():
-		if not _send_to(w, w.home.cell, Worker.Step.TO_DUMP):
+		if not _send_to_building(w, w.home, Worker.Step.TO_DUMP):
 			_go_idle(w, RETRY_DELAY)
 		return
 	if not _can_operate(w.home):
@@ -261,7 +262,7 @@ func _find_collector_job(w: Worker) -> void:
 		if tries >= MAX_PATH_TRIES:
 			break
 		tries += 1
-		if _send_to(w, house.cell, Worker.Step.TO_HOUSE):
+		if _send_to_building(w, house, Worker.Step.TO_HOUSE):
 			_reserved_houses[house.id] = w.id
 			w.target_building = house
 			return
@@ -311,7 +312,7 @@ func _finish_extraction(w: Worker) -> void:
 
 func _go_to_storage(w: Worker) -> void:
 	var storage: Building = _world.get_storage(w.owner_id)
-	if storage == null or not _send_to(w, storage.cell, Worker.Step.TO_STORAGE):
+	if storage == null or not _send_to_building(w, storage, Worker.Step.TO_STORAGE):
 		_go_idle(w, RETRY_DELAY)
 
 
@@ -319,16 +320,23 @@ func _go_to_storage(w: Worker) -> void:
 func _go_home_if_away(w: Worker) -> bool:
 	if _is_near(w, w.home):
 		return false
-	return _send_to(w, w.home.cell, Worker.Step.TO_HOME)
+	return _send_to_building(w, w.home, Worker.Step.TO_HOME)
 
 
-## Готово, есть рабочие и (если нужна) энергия.
+## Готово, рабочих не меньше минимума и (если нужна) есть энергия.
 func _can_operate(b: Building) -> bool:
-	return b.constructed and (not b.def.needs_power or b.powered)
+	return b.constructed and b.worker_count >= b.def.job_min and (not b.def.needs_power or b.powered)
 
 
+## Рабочий стоит рядом с любой клеткой здания.
 func _is_near(w: Worker, b: Building) -> bool:
-	return Vector2(w.get_cell()).distance_to(Vector2(b.cell)) <= NEAR_DISTANCE
+	var c: Vector2i = w.get_cell()
+	return Vector2(c).distance_to(Vector2(b.get_nearest_cell(c))) <= NEAR_DISTANCE
+
+
+## Отправить к зданию — к его ближайшей к рабочему клетке.
+func _send_to_building(w: Worker, b: Building, step: Worker.Step) -> bool:
+	return _send_to(w, b.get_nearest_cell(w.get_cell()), step)
 
 
 ## Построить путь и отправить рабочего. false — дойти нельзя.
@@ -396,7 +404,7 @@ func _arrive(w: Worker) -> void:
 				_world.notify_building_changed(house)
 				w.carry_res = GARBAGE
 				w.carry_amount = amount
-				if not _send_to(w, w.home.cell, Worker.Step.TO_DUMP):
+				if not _send_to_building(w, w.home, Worker.Step.TO_DUMP):
 					_go_idle(w, RETRY_DELAY)
 			else:
 				_go_idle(w, 0.0)
@@ -412,7 +420,7 @@ func _return_home(w: Worker) -> void:
 	var home: Building = w.home
 	if w.kind == Worker.Kind.CARRIER:
 		home = _world.get_storage(w.owner_id)
-	if home == null or not _send_to(w, home.cell, Worker.Step.TO_HOME):
+	if home == null or not _send_to_building(w, home, Worker.Step.TO_HOME):
 		_go_idle(w, 0.0)
 
 

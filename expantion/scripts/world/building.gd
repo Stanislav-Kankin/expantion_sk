@@ -10,6 +10,8 @@ var def: BuildingDef = null
 var owner_id: int = 0
 ## Левая верхняя клетка здания.
 var cell: Vector2i = Vector2i.ZERO
+## Повёрнуто на 90° (ширина и высота меняются местами).
+var rotated: bool = false
 var constructed: bool = false
 ## Стройка: сколько уже принесли и сколько несут прямо сейчас.
 var delivered: Dictionary[String, int] = {}
@@ -41,6 +43,8 @@ func get_problems() -> PackedStringArray:
 		return problems
 	if def.job_slots > 0 and worker_count == 0:
 		problems.append("нет рабочих")
+	elif worker_count < def.job_min:
+		problems.append("мало рабочих %d/%d" % [worker_count, def.job_min])
 	if def.needs_power and not powered:
 		problems.append("нет энергии")
 	if def.garbage_capacity > 0 and garbage >= def.garbage_capacity:
@@ -52,12 +56,27 @@ func get_problems() -> PackedStringArray:
 
 ## Все клетки, которые занимает здание.
 func get_cells() -> Array[Vector2i]:
-	return footprint_cells(def, cell)
+	return footprint_cells(get_size(), cell)
 
 
 ## Центр здания в координатах клеток (для круга территории).
 func get_center() -> Vector2:
-	return footprint_center(def, cell)
+	return footprint_center(get_size(), cell)
+
+
+func get_size() -> Vector2i:
+	return def.get_size(rotated)
+
+
+## Прямоугольник клеток здания.
+func get_rect() -> Rect2i:
+	return Rect2i(cell, get_size())
+
+
+## Клетка здания, ближайшая к точке (рабочие подходят к ближайшему краю, а не к углу).
+func get_nearest_cell(from: Vector2i) -> Vector2i:
+	var r: Rect2i = get_rect()
+	return Vector2i(clampi(from.x, r.position.x, r.end.x - 1), clampi(from.y, r.position.y, r.end.y - 1))
 
 
 ## Сколько ещё надо привезти этого ресурса (без учёта того, что уже в пути).
@@ -87,13 +106,13 @@ func get_build_progress() -> float:
 	return 1.0 if def.build_time <= 0.0 else clampf(build_elapsed / def.build_time, 0.0, 1.0)
 
 
-static func footprint_cells(d: BuildingDef, origin: Vector2i) -> Array[Vector2i]:
+static func footprint_cells(size: Vector2i, origin: Vector2i) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	for y: int in d.size.y:
-		for x: int in d.size.x:
+	for y: int in size.y:
+		for x: int in size.x:
 			cells.append(origin + Vector2i(x, y))
 	return cells
 
 
-static func footprint_center(d: BuildingDef, origin: Vector2i) -> Vector2:
-	return Vector2(origin) + Vector2(d.size - Vector2i.ONE) * 0.5
+static func footprint_center(size: Vector2i, origin: Vector2i) -> Vector2:
+	return Vector2(origin) + Vector2(size - Vector2i.ONE) * 0.5

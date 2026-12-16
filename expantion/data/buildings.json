@@ -2,14 +2,14 @@
 	"_note": "Радиусы территории заданы в GDD. size — клетки [ширина, высота]. buildable=false — нет в меню стройки. build_time — секунды стройки после доставки.",
 	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные",
 	"_note_requires": "requires_nearby — где можно ставить: в радиусе radius от здания должна быть хотя бы одна клетка залежи deposit. TODO: баланс — радиус 2 временный",
-	"_note_jobs": "jobs — рабочие места: категория из job_categories.json и число мест. housing — дом: start жителей сразу (GDD: 2), limit — лимит (GDD: 8).",
-	"_note_power": "needs_power — нужна ли энергия (по умолчанию да; GDD-решение: всем, кроме базы и станции). power_radius — радиус питания станции (GDD: 15).",
+	"_note_jobs": "jobs — рабочие места: категория из job_categories.json, slots — максимум, min — минимум (ниже — здание стоит, по умолчанию 1). housing — дом: start жителей сразу (GDD: 2), limit — лимит (GDD: 8).",
+	"_note_power": "needs_power — нужна ли энергия (по умолчанию да; GDD-решение: всем, кроме базы и станции). power_radius — радиус питания станции (автор: 15 − 15% = 12,75).",
 	"_note_levels": "levels — уровни (база 1–5): hp, cost и time улучшения до этого уровня. TODO: баланс — все цифры уровней временные.",
 	"buildings": {
 		"base": {
 			"name": "База",
 			"letter": "Б",
-			"size": [1, 1],
+			"size": [3, 3],
 			"territory_radius": 10,
 			"cost": {},
 			"buildable": false,
@@ -85,7 +85,7 @@
 			"_todo": "TODO: баланс — цена и время стройки временные",
 			"name": "Энергостанция",
 			"letter": "Э",
-			"size": [1, 1],
+			"size": [2, 2],
 			"territory_radius": 0,
 			"cost": {
 				"wood": 5,
@@ -95,10 +95,11 @@
 			"color": "#f2d13d",
 			"build_time": 5,
 			"needs_power": false,
-			"power_radius": 15,
+			"power_radius": 12.75,
 			"jobs": {
 				"category": "energy",
-				"slots": 1
+				"min": 2,
+				"slots": 2
 			}
 		},
 		"farm": {
@@ -128,7 +129,7 @@
 			"_todo": "TODO: баланс — цена, время стройки, радиус и время работы временные",
 			"name": "Лесоруб",
 			"letter": "Л",
-			"size": [1, 1],
+			"size": [2, 1],
 			"territory_radius": 0,
 			"cost": {
 				"wood": 2
@@ -145,14 +146,14 @@
 			},
 			"jobs": {
 				"category": "extraction",
-				"slots": 1
+				"slots": 3
 			}
 		},
 		"quarry": {
 			"_todo": "TODO: баланс — цена, время стройки, радиус и время работы временные",
 			"name": "Каменоломня",
 			"letter": "К",
-			"size": [1, 1],
+			"size": [2, 1],
 			"territory_radius": 0,
 			"cost": {
 				"wood": 2
@@ -169,7 +170,7 @@
 			},
 			"jobs": {
 				"category": "extraction",
-				"slots": 1
+				"slots": 3
 			}
 		},
 		"lighthouse": {
@@ -191,7 +192,7 @@
 			"_todo": "TODO: баланс — цена и время стройки временные",
 			"name": "Полигон",
 			"letter": "П",
-			"size": [1, 1],
+			"size": [2, 4],
 			"territory_radius": 0,
 			"cost": {
 				"wood": 4,
@@ -203,8 +204,10 @@
 			"is_landfill": true,
 			"jobs": {
 				"category": "garbage",
-				"slots": 2
+				"min": 4,
+				"slots": 8
 			}
 		}
-	}
+	},
+	"_note_sizes": "Размеры и рабочие места заданы автором. Неквадратные здания можно поворачивать на 90°."
 }

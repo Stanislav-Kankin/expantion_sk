@@ -30,7 +30,7 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var font_size: int = int(_cell_size * 0.6)
 	for b: Building in _world.get_buildings():
-		var rect: Rect2 = Rect2(Vector2(b.cell) * _cell_size, Vector2(b.def.size) * _cell_size).grow(-INSET)
+		var rect: Rect2 = Rect2(Vector2(b.cell) * _cell_size, Vector2(b.get_size()) * _cell_size).grow(-INSET)
 		var alpha: float = 1.0 if b.constructed else SITE_ALPHA
 		draw_rect(rect, Color(b.def.color, alpha))
 		draw_rect(rect, FactionColors.get_color(b.owner_id), false, 2.0)
