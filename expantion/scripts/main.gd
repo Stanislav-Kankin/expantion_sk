@@ -15,10 +15,14 @@ extends Node2D
 
 ## Последняя позиция мыши на экране — чтобы призрак не отставал, когда камера едет с клавиатуры.
 var _last_pointer_pos: Vector2 = Vector2.ZERO
+var _pathfinder: Pathfinder = Pathfinder.new()
 
 
 func _ready() -> void:
 	_world.setup(_map.width, _map.height)
+	_generate_map()
+	_pathfinder.setup(_world)
+	_map.bind_world(_world)
 	_commands.setup(_world)
 	_build.setup(_commands, _world)
 	_territory_view.setup(_world, _map.cell_size)
@@ -40,14 +44,23 @@ func _ready() -> void:
 	_setup_start()
 
 
+func _start_cell() -> Vector2i:
+	@warning_ignore("integer_division")
+	return Vector2i(_map.width / 2, _map.height / 2)
+
+
+func _generate_map() -> void:
+	MapGenerator.generate_deposits(_world, Config.get_int("map/seed", 0), _start_cell(),
+		Config.get_float("map/start_clear_radius", 4.0))
+
+
 ## Стартовая расстановка: запас ресурсов и база игрока в центре карты.
 func _setup_start() -> void:
 	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
 	var start_resources: Dictionary = Config.get_value("start/resources", {})
 	for res_id: String in start_resources:
 		store.add(res_id, int(start_resources[res_id]))
-	@warning_ignore("integer_division")
-	var center: Vector2i = Vector2i(_map.width / 2, _map.height / 2)
+	var center: Vector2i = _start_cell()
 	_world.add_building(WorldState.PLAYER_ID, GameData.get_building("base"), center)
 	_camera.position = _map.cell_to_world(center)
 

@@ -1,13 +1,18 @@
 extends Node
-## Справочники игры из data/: типы зданий и ресурсов. Только чтение.
+## Справочники игры из data/: типы зданий, ресурсов и залежей. Только чтение.
 
 const BUILDINGS_PATH: String = "res://data/buildings.json"
 const RESOURCES_PATH: String = "res://data/resources.json"
+const DEPOSITS_PATH: String = "res://data/deposits.json"
 
 var _buildings: Dictionary[String, BuildingDef] = {}
 ## id ресурсов в порядке показа в интерфейсе.
 var resource_ids: Array[String] = []
 var _resource_names: Dictionary[String, String] = {}
+var _resource_colors: Dictionary[String, Color] = {}
+## id залежей в порядке из файла (порядок важен для генерации карты).
+var deposit_ids: Array[String] = []
+var _deposits: Dictionary[String, DepositDef] = {}
 
 
 func _init() -> void:
@@ -15,8 +20,14 @@ func _init() -> void:
 	for def_id: String in b:
 		_buildings[def_id] = BuildingDef.from_dict(def_id, b[def_id])
 	for r: Dictionary in _load_json(RESOURCES_PATH).get("resources", []):
-		resource_ids.append(str(r["id"]))
-		_resource_names[str(r["id"])] = str(r["name"])
+		var res_id: String = str(r["id"])
+		resource_ids.append(res_id)
+		_resource_names[res_id] = str(r["name"])
+		_resource_colors[res_id] = Color.from_string(str(r.get("color", "#ffffff")), Color.WHITE)
+	var deps: Dictionary = _load_json(DEPOSITS_PATH).get("deposits", {})
+	for dep_id: String in deps:
+		deposit_ids.append(dep_id)
+		_deposits[dep_id] = DepositDef.from_dict(dep_id, deps[dep_id])
 
 
 func get_building(def_id: String) -> BuildingDef:
@@ -35,8 +46,16 @@ func get_buildable() -> Array[BuildingDef]:
 	return result
 
 
+func get_deposit(dep_id: String) -> DepositDef:
+	return _deposits.get(dep_id, null)
+
+
 func resource_name(res_id: String) -> String:
 	return _resource_names.get(res_id, res_id)
+
+
+func resource_color(res_id: String) -> Color:
+	return _resource_colors.get(res_id, Color.WHITE)
 
 
 ## Текст цены: «Дерево 3, Камень 2».

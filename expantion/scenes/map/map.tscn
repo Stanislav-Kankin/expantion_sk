@@ -7,3 +7,6 @@ script = ExtResource("1_map")
 
 [node name="Ground" type="TileMapLayer" parent="."]
 show_behind_parent = true
+
+[node name="Deposits" type="TileMapLayer" parent="."]
+show_behind_parent = true

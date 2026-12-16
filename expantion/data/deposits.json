@@ -1,0 +1,22 @@
+{
+	"_note": "Залежи на карте. amount — запас в одной клетке. noise_* — генерация пятнами (чем выше threshold, тем реже).",
+	"_todo": "TODO: баланс — запасы и густота временные",
+	"deposits": {
+		"forest": {
+			"name": "Лес",
+			"resource": "wood",
+			"amount": 4,
+			"color": "#2e5a27",
+			"noise_frequency": 0.06,
+			"threshold": 0.18
+		},
+		"stone": {
+			"name": "Камень",
+			"resource": "stone",
+			"amount": 6,
+			"color": "#7d7f80",
+			"noise_frequency": 0.09,
+			"threshold": 0.32
+		}
+	}
+}

@@ -1,46 +1,47 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b3jxbe34rsnv"]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://cliwqd7nve17b" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/map/map.tscn" id="2_map"]
-[ext_resource type="Script" path="res://scripts/camera/camera_controller.gd" id="4_camera"]
-[ext_resource type="Script" path="res://scripts/input/input_router.gd" id="5_input"]
+[ext_resource type="Script" uid="uid://bgncr1miatie3" path="res://scripts/camera/camera_controller.gd" id="4_camera"]
+[ext_resource type="Script" uid="uid://b2tjeyir70bln" path="res://scripts/input/input_router.gd" id="5_input"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="6_hud"]
-[ext_resource type="Script" path="res://scripts/world/world_state.gd" id="7_world"]
-[ext_resource type="Script" path="res://scripts/views/territory_view.gd" id="8_territory"]
-[ext_resource type="Script" path="res://scripts/views/buildings_view.gd" id="9_buildings"]
-[ext_resource type="Script" path="res://scripts/world/game_commands.gd" id="10_commands"]
-[ext_resource type="Script" path="res://scripts/build/build_controller.gd" id="11_build"]
-[ext_resource type="Script" path="res://scripts/views/ghost_view.gd" id="12_ghost"]
+[ext_resource type="Script" uid="uid://cnrb6n6h18bbe" path="res://scripts/world/world_state.gd" id="7_world"]
+[ext_resource type="Script" uid="uid://e0rary2do26i" path="res://scripts/views/territory_view.gd" id="8_territory"]
+[ext_resource type="Script" uid="uid://2cb3s5tvjyew" path="res://scripts/views/buildings_view.gd" id="9_buildings"]
+[ext_resource type="Script" uid="uid://do1qbqwcne6ij" path="res://scripts/world/game_commands.gd" id="10_commands"]
+[ext_resource type="Script" uid="uid://dtvsfj7ie82n5" path="res://scripts/build/build_controller.gd" id="11_build"]
+[ext_resource type="Script" uid="uid://cf8ayys3vt8ps" path="res://scripts/views/ghost_view.gd" id="12_ghost"]
 
-[node name="Main" type="Node2D"]
+[node name="Main" type="Node2D" unique_id=1279913466]
 script = ExtResource("1_main")
 
-[node name="World" type="Node" parent="."]
+[node name="World" type="Node" parent="." unique_id=432322277]
 script = ExtResource("7_world")
 
-[node name="Commands" type="Node" parent="."]
+[node name="Commands" type="Node" parent="." unique_id=490246959]
 script = ExtResource("10_commands")
 
-[node name="BuildController" type="Node" parent="."]
+[node name="BuildController" type="Node" parent="." unique_id=527780908]
 script = ExtResource("11_build")
 
-[node name="Map" parent="." instance=ExtResource("2_map")]
+[node name="Map" parent="." unique_id=1224095389 instance=ExtResource("2_map")]
 
-[node name="Views" type="Node2D" parent="."]
+[node name="Views" type="Node2D" parent="." unique_id=1436565105]
 
-[node name="Territory" type="Node2D" parent="Views"]
+[node name="Territory" type="Node2D" parent="Views" unique_id=633009801]
 script = ExtResource("8_territory")
 
-[node name="Buildings" type="Node2D" parent="Views"]
+[node name="Buildings" type="Node2D" parent="Views" unique_id=1669269395]
 script = ExtResource("9_buildings")
 
-[node name="Ghost" type="Node2D" parent="Views"]
+[node name="Ghost" type="Node2D" parent="Views" unique_id=282935854]
 script = ExtResource("12_ghost")
 
-[node name="Camera" type="Camera2D" parent="."]
+[node name="Camera" type="Camera2D" parent="." unique_id=698359829]
+position = Vector2(389, 185)
 script = ExtResource("4_camera")
 
-[node name="InputRouter" type="Node" parent="."]
+[node name="InputRouter" type="Node" parent="." unique_id=1251250151]
 script = ExtResource("5_input")
 
-[node name="HUD" parent="." instance=ExtResource("6_hud")]
+[node name="HUD" parent="." unique_id=7228518 instance=ExtResource("6_hud")]
