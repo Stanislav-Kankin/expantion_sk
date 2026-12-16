@@ -26,7 +26,14 @@ var _selected_cell: Vector2i = Vector2i.ZERO
 var _has_selection: bool = false
 var _missions: MissionSystem
 var _demolish_button: Button
-var _repair_button: Button
+## Панель ремонта: «Починить всё», «Сколько хватит», выбор объёма (−/+) и «Починить».
+var _repair_panel: VBoxContainer
+var _repair_all_button: Button
+var _repair_afford_button: Button
+var _repair_choice_label: Label
+var _repair_choice_button: Button
+## Выбранный объём ремонта в порциях по 100 HP (сбрасывается при выборе другого здания).
+var _repair_choice_steps: int = 1
 var _units: UnitSystem
 var _selection: SelectionController
 var _input: InputRouter
@@ -127,11 +134,7 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_demolish_button.visible = false
 	_demolish_button.pressed.connect(_on_demolish_pressed)
 	add_child(_demolish_button)
-	_repair_button = _make_button("", Vector2(260, 68), SMALL_FONT_SIZE)
-	_repair_button.position = Vector2(588, 168)
-	_repair_button.visible = false
-	_repair_button.pressed.connect(_on_repair_pressed)
-	add_child(_repair_button)
+	_build_repair_panel()
 	_world.building_removed.connect(func(_b: Building) -> void:
 		_refresh_info()
 		_refresh_population())
@@ -387,6 +390,7 @@ func _refresh_build() -> void:
 
 func _on_cell_tapped(cell: Vector2i) -> void:
 	_demolish_confirm_id = 0
+	_repair_choice_steps = 1
 	_selected_cell = cell
 	_has_selection = true
 	_refresh_info()
@@ -437,20 +441,78 @@ func _refresh_demolish_button() -> void:
 		_demolish_button.text = "Снести\nвернётся: %s" % back
 
 
-## «Ремонт» — у своего повреждённого здания; показывает цену полного ремонта.
-func _refresh_repair_button() -> void:
+# --- Ремонт ---
+
+func _build_repair_panel() -> void:
+	_repair_panel = VBoxContainer.new()
+	_repair_panel.position = Vector2(588, 168)
+	_repair_panel.add_theme_constant_override("separation", 6)
+	_repair_panel.visible = false
+	add_child(_repair_panel)
+	_repair_all_button = _make_button("", Vector2(380, 56), SMALL_FONT_SIZE)
+	_repair_all_button.pressed.connect(func() -> void: _start_repair(_commands.get_repair_steps_needed(_repair_target())))
+	_repair_panel.add_child(_repair_all_button)
+	_repair_afford_button = _make_button("", Vector2(380, 56), SMALL_FONT_SIZE)
+	_repair_afford_button.pressed.connect(func() -> void:
+		_start_repair(_commands.get_repair_steps_affordable(WorldState.PLAYER_ID, _repair_target())))
+	_repair_panel.add_child(_repair_afford_button)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_repair_panel.add_child(row)
+	var minus: Button = _make_button("−", Vector2(56, 56), FONT_SIZE)
+	minus.pressed.connect(func() -> void: _change_repair_choice(-1))
+	row.add_child(minus)
+	_repair_choice_label = _make_bar_label()
+	_repair_choice_label.custom_minimum_size = Vector2(90, 56)
+	_repair_choice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_repair_choice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_repair_choice_label)
+	var plus: Button = _make_button("+", Vector2(56, 56), FONT_SIZE)
+	plus.pressed.connect(func() -> void: _change_repair_choice(1))
+	row.add_child(plus)
+	_repair_choice_button = _make_button("", Vector2(160, 56), 16)
+	_repair_choice_button.pressed.connect(func() -> void: _start_repair(_repair_choice_steps))
+	row.add_child(_repair_choice_button)
+
+
+## Своё готовое повреждённое здание, которое сейчас не ремонтируется, — или null.
+func _repair_target() -> Building:
 	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
-	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed \
+	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed or b.repair_hp_left > 0 \
 			or b.hp >= b.def.get_level_hp(b.level):
-		_repair_button.visible = false
+		return null
+	return b
+
+
+func _refresh_repair_button() -> void:
+	var b: Building = _repair_target()
+	_repair_panel.visible = b != null
+	if b == null:
 		return
-	_repair_button.visible = true
-	_repair_button.text = "Ремонт\n%s" % GameData.format_cost(_commands.get_repair_cost(b))
-	_repair_button.disabled = _commands.check_repair(WorldState.PLAYER_ID, b) != ""
+	var step_hp: int = _commands.get_repair_step_hp()
+	var needed: int = _commands.get_repair_steps_needed(b)
+	var affordable: int = _commands.get_repair_steps_affordable(WorldState.PLAYER_ID, b)
+	_repair_choice_steps = clampi(_repair_choice_steps, 1, needed)
+	_repair_all_button.text = "Починить всё: %s" % GameData.format_cost(_commands.get_repair_cost(needed))
+	_repair_all_button.disabled = affordable < needed
+	if affordable > 0:
+		_repair_afford_button.text = "Сколько хватит: +%d HP (%s)" % [mini(affordable * step_hp, b.def.get_level_hp(b.level) - b.hp),
+			GameData.format_cost(_commands.get_repair_cost(affordable))]
+	else:
+		_repair_afford_button.text = "Не хватает на ремонт: %s за %d HP" % [GameData.format_cost(_commands.get_repair_step_cost()), step_hp]
+	_repair_afford_button.disabled = affordable <= 0
+	_repair_choice_label.text = "+%d HP" % mini(_repair_choice_steps * step_hp, b.def.get_level_hp(b.level) - b.hp)
+	_repair_choice_button.text = "Починить\n%s" % GameData.format_cost(_commands.get_repair_cost(_repair_choice_steps))
+	_repair_choice_button.disabled = _repair_choice_steps > affordable
 
 
-func _on_repair_pressed() -> void:
-	var reason: String = _commands.repair_building(WorldState.PLAYER_ID, _world.get_building_at(_selected_cell))
+func _change_repair_choice(delta: int) -> void:
+	_repair_choice_steps += delta
+	_refresh_repair_button()
+
+
+func _start_repair(steps: int) -> void:
+	var reason: String = _commands.repair_building(WorldState.PLAYER_ID, _repair_target(), steps)
 	if reason != "":
 		_show_toast(reason)
 
@@ -497,6 +559,8 @@ func _describe_building(b: Building) -> String:
 	if b.def.get_max_level() > 1:
 		name_text += " ур. %d" % b.level
 	var parts: PackedStringArray = b.get_problems()
+	if b.repair_hp_left > 0:
+		parts.append("ремонт: ещё +%d HP" % b.repair_hp_left)
 	if b.upgrading:
 		parts.append("улучшение: %d%%" % roundi(b.upgrade_elapsed / b.def.get_level_time(b.level + 1) * 100.0))
 	if parts.is_empty():

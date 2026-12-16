@@ -41,6 +41,8 @@ var _carry_amount: int = 1
 var _garbage_carry: int = 5
 var _hungry_factor: float = 0.5
 var _depleted_destroy_time: float = 15.0
+## Скорость ремонта: HP в игровую секунду (100 HP за 5 с).
+var _repair_rate: float = 20.0
 ## Накопленное игровое время до следующей проверки выработанных добытчиков.
 var _depletion_timer: float = 0.0
 const DEPLETION_CHECK_INTERVAL: float = 1.0
@@ -54,6 +56,7 @@ func setup(world: WorldState, pathfinder: Pathfinder) -> void:
 	_garbage_carry = Config.get_int("garbage/collector_carry", _garbage_carry)
 	_hungry_factor = Config.get_float("food/hungry_work_factor", _hungry_factor)
 	_depleted_destroy_time = Config.get_float("buildings/depleted_destroy_time", _depleted_destroy_time)
+	_repair_rate = Config.get_float("repair/hp_per_step", 100.0) / maxf(0.1, Config.get_float("repair/seconds_per_step", 5.0))
 	_world.building_removed.connect(_on_building_removed)
 	# Захваченное здание: прежние рабочие и жители уходят, новые придут от нового владельца.
 	_world.building_owner_changed.connect(func(b: Building, _old: int) -> void: _on_building_removed(b))
@@ -69,6 +72,7 @@ func _process(delta: float) -> void:
 		return  # пауза
 	_update_sites(dt)
 	_update_upgrades(dt)
+	_update_repairs(dt)
 	_depletion_timer += dt
 	if _depletion_timer >= DEPLETION_CHECK_INTERVAL:
 		_check_depleted(_depletion_timer)
@@ -90,6 +94,23 @@ func _update_sites(dt: float) -> void:
 			_world.complete_building(site)
 		else:
 			_world.notify_building_changed(site)
+
+
+## Ремонт: HP растёт плавно, пока не кончится оплаченный объём или не наберётся максимум.
+func _update_repairs(dt: float) -> void:
+	for b: Building in _world.get_repairing().duplicate():
+		b.repair_fraction += _repair_rate * dt
+		var add: int = mini(floori(b.repair_fraction), b.repair_hp_left)
+		if add <= 0:
+			continue
+		b.repair_fraction -= add
+		var max_hp: int = b.def.get_level_hp(b.level)
+		b.hp = mini(max_hp, b.hp + add)
+		b.repair_hp_left -= add
+		if b.hp >= max_hp or b.repair_hp_left <= 0:
+			_world.finish_repair(b)
+		else:
+			_world.notify_building_changed(b)
 
 
 func _update_upgrades(dt: float) -> void:

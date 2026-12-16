@@ -143,13 +143,14 @@ func attack(owner_id: int, units: Array[Unit], target_unit: Unit, target_buildin
 
 
 # --- Ремонт ---
+# Ремонт идёт порциями по hp_per_step (100 HP), каждая стоит cost_per_step и занимает
+# seconds_per_step (5 с). Цена списывается сразу за все заказанные порции, HP растёт плавно.
 
-## Сколько HP за одну «порцию» ремонта и её цена (из конфига).
-func _repair_step() -> int:
+func get_repair_step_hp() -> int:
 	return maxi(1, Config.get_int("repair/hp_per_step", 100))
 
 
-func _repair_step_cost() -> Dictionary[String, int]:
+func get_repair_step_cost() -> Dictionary[String, int]:
 	var cost: Dictionary[String, int] = {}
 	var raw: Dictionary = Config.get_value("repair/cost_per_step", {})
 	for res_id: String in raw:
@@ -157,41 +158,56 @@ func _repair_step_cost() -> Dictionary[String, int]:
 	return cost
 
 
-## Цена полного ремонта здания (неполная сотня HP — как целая).
-func get_repair_cost(b: Building) -> Dictionary[String, int]:
+## Сколько порций нужно до полного HP (неполная сотня — целая порция).
+func get_repair_steps_needed(b: Building) -> int:
 	var missing: int = b.def.get_level_hp(b.level) - b.hp
-	var steps: int = ceili(missing / float(_repair_step()))
+	return maxi(0, ceili(missing / float(get_repair_step_hp())))
+
+
+## Сколько порций по карману прямо сейчас (не больше нужного).
+func get_repair_steps_affordable(owner_id: int, b: Building) -> int:
+	var store: ResourceStore = _world.get_store(owner_id)
+	var cost: Dictionary[String, int] = get_repair_step_cost()
+	var steps: int = get_repair_steps_needed(b)
+	for res_id: String in cost:
+		if cost[res_id] > 0:
+			steps = mini(steps, store.get_amount(res_id) / cost[res_id])
+	return steps
+
+
+func get_repair_cost(steps: int) -> Dictionary[String, int]:
 	var cost: Dictionary[String, int] = {}
-	var step_cost: Dictionary[String, int] = _repair_step_cost()
+	var step_cost: Dictionary[String, int] = get_repair_step_cost()
 	for res_id: String in step_cost:
 		cost[res_id] = step_cost[res_id] * steps
 	return cost
 
 
-## Можно ли чинить. "" — можно (хотя бы одна порция по карману).
-func check_repair(owner_id: int, b: Building) -> String:
+## Можно ли заказать ремонт на steps порций. "" — можно.
+func check_repair(owner_id: int, b: Building, steps: int) -> String:
 	if b == null or not _world.has_building(b) or b.owner_id != owner_id or not b.constructed:
 		return "Нельзя починить"
-	if b.hp >= b.def.get_level_hp(b.level):
+	if b.repair_hp_left > 0:
+		return "Уже ремонтируется"
+	var needed: int = get_repair_steps_needed(b)
+	if needed <= 0:
 		return "Здание целое"
-	var missing: Dictionary[String, int] = _world.get_store(owner_id).get_missing(_repair_step_cost())
+	if steps <= 0 or steps > needed:
+		return "Неверный объём ремонта"
+	var missing: Dictionary[String, int] = _world.get_store(owner_id).get_missing(get_repair_cost(steps))
 	if not missing.is_empty():
 		return "Не хватает: " + GameData.format_cost(missing)
 	return ""
 
 
-## Ремонт сразу: чинится столько порций по 100 HP, на сколько хватает ресурсов.
-func repair_building(owner_id: int, b: Building) -> String:
-	var reason: String = check_repair(owner_id, b)
+## Заказать ремонт на steps порций: цена списывается сразу, дальше HP растёт со временем.
+func repair_building(owner_id: int, b: Building, steps: int) -> String:
+	var reason: String = check_repair(owner_id, b, steps)
 	if reason != "":
 		return reason
-	var store: ResourceStore = _world.get_store(owner_id)
-	var step_cost: Dictionary[String, int] = _repair_step_cost()
+	_world.get_store(owner_id).spend(get_repair_cost(steps))
 	var max_hp: int = b.def.get_level_hp(b.level)
-	while b.hp < max_hp and store.can_afford(step_cost):
-		store.spend(step_cost)
-		b.hp = mini(max_hp, b.hp + _repair_step())
-	_world.notify_building_changed(b)
+	_world.start_repair(b, mini(steps * get_repair_step_hp(), max_hp - b.hp))
 	return ""
 
 

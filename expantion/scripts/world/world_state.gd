@@ -47,6 +47,8 @@ var _stores: Dictionary[int, ResourceStore] = {}
 var _hungry: Dictionary[int, bool] = {}
 ## Здания, которые сейчас улучшаются.
 var _upgrading: Array[Building] = []
+## Здания, которые сейчас ремонтируются.
+var _repairing: Array[Building] = []
 ## Порядок приоритетов работ по фракциям: список id категорий.
 var _job_priorities: Dictionary[int, Array] = {}
 ## Залежи: клетка -> тип (id из deposits.json) и сколько осталось.
@@ -119,6 +121,26 @@ func get_main_base_level(owner_id: int) -> int:
 
 func get_upgrading() -> Array[Building]:
 	return _upgrading
+
+
+func get_repairing() -> Array[Building]:
+	return _repairing
+
+
+## Начать ремонт на hp единиц (ресурсы уже списаны командой).
+func start_repair(b: Building, hp: int) -> void:
+	b.repair_hp_left = hp
+	b.repair_fraction = 0.0
+	if not _repairing.has(b):
+		_repairing.append(b)
+	building_changed.emit(b)
+
+
+func finish_repair(b: Building) -> void:
+	b.repair_hp_left = 0
+	b.repair_fraction = 0.0
+	_repairing.erase(b)
+	building_changed.emit(b)
 
 
 ## Начать улучшение (ресурсы уже списаны командой).
@@ -333,6 +355,7 @@ func remove_building(b: Building) -> void:
 	_buildings.erase(b.id)
 	_sites.erase(b)
 	_upgrading.erase(b)
+	_repairing.erase(b)
 	if _storages.has(b.owner_id):
 		_storages[b.owner_id].erase(b)
 	for cell: Vector2i in b.get_cells():
@@ -388,6 +411,7 @@ func save_state() -> Dictionary:
 			"upgrade_elapsed": b.upgrade_elapsed, "powered": b.powered,
 			"depleted_elapsed": b.depleted_elapsed,
 			"train_queue": b.train_queue, "train_elapsed": b.train_elapsed,
+			"repair_hp_left": b.repair_hp_left,
 		})
 	var stores: Dictionary = {}
 	for owner_id: int in _stores:
@@ -427,6 +451,8 @@ func load_state(data: Dictionary) -> Dictionary:
 			b.hp = int(bd["hp"])
 		b.train_queue.assign(bd.get("train_queue", []))
 		b.train_elapsed = float(bd.get("train_elapsed", 0))
+		if int(bd.get("repair_hp_left", 0)) > 0:
+			start_repair(b, int(bd["repair_hp_left"]))
 		# Питание пересчитается системой энергии, но до первого пересчёта дома не должны «обесточиться».
 		b.powered = bool(bd.get("powered", false))
 		b.depleted_elapsed = float(bd.get("depleted_elapsed", 0))
