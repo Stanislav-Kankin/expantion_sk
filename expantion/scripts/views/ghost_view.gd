@@ -1,0 +1,29 @@
+class_name GhostView
+extends Node2D
+## «Призрак» здания в режиме стройки: зелёный — можно, красный — нельзя.
+## Плюс круг будущей территории, чтобы видеть, сколько земли даст здание.
+
+const OK_COLOR: Color = Color(0.3, 1.0, 0.4, 0.55)
+const BAD_COLOR: Color = Color(1.0, 0.25, 0.25, 0.55)
+
+var _build: BuildController
+var _cell_size: float = 32.0
+
+
+func setup(build: BuildController, cell_size: int) -> void:
+	_build = build
+	_cell_size = cell_size
+	_build.ghost_changed.connect(queue_redraw)
+
+
+func _draw() -> void:
+	if _build == null or not _build.is_active() or not _build.ghost_visible:
+		return
+	var def: BuildingDef = _build.active_def
+	var color: Color = OK_COLOR if _build.ghost_reason == "" else BAD_COLOR
+	var rect: Rect2 = Rect2(Vector2(_build.ghost_cell) * _cell_size, Vector2(def.size) * _cell_size)
+	draw_rect(rect, color)
+	draw_rect(rect, Color(color, 1.0), false, 2.0)
+	if def.territory_radius > 0.0:
+		var center: Vector2 = (Building.footprint_center(def, _build.ghost_cell) + Vector2(0.5, 0.5)) * _cell_size
+		draw_arc(center, def.territory_radius * _cell_size, 0.0, TAU, 96, Color(color, 0.9), 2.0)

@@ -1,27 +1,39 @@
 extends Node2D
-## Корневая сцена: связывает ввод, камеру, карту, мир и отображение.
+## Корневая сцена: связывает ввод, камеру, карту, мир, стройку и интерфейс.
 ## Здесь только «проводка» сигналов и стартовая расстановка — логики нет.
 
 @onready var _world: WorldState = $World
+@onready var _commands: GameCommands = $Commands
+@onready var _build: BuildController = $BuildController
 @onready var _map: GameMap = $Map
 @onready var _territory_view: TerritoryView = $Views/Territory
 @onready var _buildings_view: BuildingsView = $Views/Buildings
+@onready var _ghost_view: GhostView = $Views/Ghost
 @onready var _camera: CameraController = $Camera
 @onready var _input: InputRouter = $InputRouter
-@onready var _time_probe: Node2D = $TimeProbe
+@onready var _hud: CanvasLayer = $HUD
+
+## Последняя позиция мыши на экране — чтобы призрак не отставал, когда камера едет с клавиатуры.
+var _last_pointer_pos: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
 	_world.setup(_map.width, _map.height)
+	_commands.setup(_world)
+	_build.setup(_commands, _world)
 	_territory_view.setup(_world, _map.cell_size)
 	_buildings_view.setup(_world, _map.cell_size)
+	_ghost_view.setup(_build, _map.cell_size)
 	_camera.setup(_map.get_bounds())
-	_time_probe.position = _map.get_bounds().get_center()
+	_hud.setup(_world, _build)
 
 	# connect — подписка на сигнал, как callbacks.append(func) в Python.
-	_input.pan_requested.connect(_camera.pan_screen)
-	_input.zoom_requested.connect(_camera.zoom_at)
+	_input.pan_requested.connect(_on_pan)
+	_input.zoom_requested.connect(_on_zoom)
 	_input.tapped.connect(_on_tapped)
+	_input.pointer_moved.connect(_on_pointer_moved)
+	_input.secondary_clicked.connect(func(_pos: Vector2) -> void: _build.cancel())
+	_input.cancel_requested.connect(_build.cancel)
 	_input.pause_toggle_requested.connect(GameTime.toggle_pause)
 	_input.speed_requested.connect(GameTime.set_speed_index)
 
@@ -40,7 +52,33 @@ func _setup_start() -> void:
 	_camera.position = _map.cell_to_world(center)
 
 
+func _screen_to_cell(screen_pos: Vector2) -> Vector2i:
+	return _map.world_to_cell(_camera.screen_to_world(screen_pos))
+
+
+func _on_pan(screen_delta: Vector2) -> void:
+	_camera.pan_screen(screen_delta)
+	_rehover()
+
+
+func _on_zoom(factor: float, screen_pos: Vector2) -> void:
+	_camera.zoom_at(factor, screen_pos)
+	_rehover()
+
+
+func _on_pointer_moved(screen_pos: Vector2) -> void:
+	_last_pointer_pos = screen_pos
+	_build.hover(_screen_to_cell(screen_pos))
+
+
+func _rehover() -> void:
+	if not _input.last_input_touch:
+		_build.hover(_screen_to_cell(_last_pointer_pos))
+
+
 func _on_tapped(screen_pos: Vector2) -> void:
-	var cell: Vector2i = _map.world_to_cell(_camera.screen_to_world(screen_pos))
-	if _map.is_in_bounds(cell):
+	var cell: Vector2i = _screen_to_cell(screen_pos)
+	if _build.is_active():
+		_build.tap(cell, _input.last_input_touch)
+	elif _map.is_in_bounds(cell):
 		EventBus.cell_tapped.emit(cell)

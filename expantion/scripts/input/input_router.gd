@@ -12,6 +12,12 @@ signal pan_requested(screen_delta: Vector2)
 signal zoom_requested(factor: float, screen_pos: Vector2)
 ## Короткое касание/клик без сдвига.
 signal tapped(screen_pos: Vector2)
+## Мышь сдвинулась (только настоящая мышь — для призрака здания под курсором).
+signal pointer_moved(screen_pos: Vector2)
+## Правый клик. Сейчас — отмена стройки, позже — приказ отряду.
+signal secondary_clicked(screen_pos: Vector2)
+## Esc — отменить текущее действие.
+signal cancel_requested
 signal pause_toggle_requested
 signal speed_requested(index: int)
 
@@ -22,6 +28,8 @@ var _tap_max_time_ms: int = 350
 ## Если в настройках включена эмуляция тача мышью — мышь приходит как касания,
 ## и обычные события мыши игнорируем, чтобы не обработать клик дважды.
 var _mouse_enabled: bool = true
+## Последний ввод был пальцем? Нужен, чтобы на телефоне просить подтверждение стройки.
+var last_input_touch: bool = false
 
 ## Активные пальцы: индекс касания -> позиция на экране.
 var _touches: Dictionary[int, Vector2] = {}
@@ -71,6 +79,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- Тач ---
 
 func _on_touch(event: InputEventScreenTouch) -> void:
+	last_input_touch = true
 	if event.pressed:
 		_touches[event.index] = event.position
 		if _touches.size() == 1:
@@ -115,6 +124,8 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 	# Касания пальцем Godot дублирует «эмулированной» мышью — их пропускаем, тач уже обработан.
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
+	if _mouse_enabled:
+		last_input_touch = false
 	match event.button_index:
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:
@@ -125,6 +136,9 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_MIDDLE:
 			if _mouse_enabled:
 				_middle_dragging = event.pressed
+		MOUSE_BUTTON_RIGHT:
+			if _mouse_enabled and event.pressed:
+				secondary_clicked.emit(event.position)
 		MOUSE_BUTTON_LEFT:
 			if not _mouse_enabled:
 				return
@@ -139,6 +153,8 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION or not _mouse_enabled:
 		return
+	last_input_touch = false
+	pointer_moved.emit(event.position)
 	if _middle_dragging:
 		pan_requested.emit(event.relative)
 	if _tap_active:
@@ -148,7 +164,9 @@ func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 # --- Клавиатура ---
 
 func _on_key(event: InputEventKey) -> void:
-	if event.is_action_pressed("time_pause"):
+	if event.is_action_pressed("ui_cancel"):
+		cancel_requested.emit()
+	elif event.is_action_pressed("time_pause"):
 		pause_toggle_requested.emit()
 	elif event.is_action_pressed("time_speed_1"):
 		speed_requested.emit(0)

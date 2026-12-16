@@ -24,6 +24,79 @@ unique_name_in_owner = true
 mouse_filter = 2
 theme_override_constants/separation = 8
 
+[node name="ResourceBar" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -16.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 64.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="Toast" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 96.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="BuildMenu" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -16.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ActionBar" type="HBoxContainer" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -16.0
+offset_top = -16.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ConfirmButton" type="Button" parent="ActionBar"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(180, 72)
+focus_mode = 0
+theme_override_colors/font_color = Color(0.6, 1, 0.6, 1)
+theme_override_font_sizes/font_size = 24
+text = "Подтвердить"
+
+[node name="CancelButton" type="Button" parent="ActionBar"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(140, 72)
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Отмена"
+
 [node name="CellLabel" type="Label" parent="."]
 unique_name_in_owner = true
 anchors_preset = 2

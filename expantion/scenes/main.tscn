@@ -2,19 +2,27 @@
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/map/map.tscn" id="2_map"]
-[ext_resource type="Script" path="res://scripts/debug/time_probe.gd" id="3_probe"]
 [ext_resource type="Script" path="res://scripts/camera/camera_controller.gd" id="4_camera"]
 [ext_resource type="Script" path="res://scripts/input/input_router.gd" id="5_input"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="6_hud"]
 [ext_resource type="Script" path="res://scripts/world/world_state.gd" id="7_world"]
 [ext_resource type="Script" path="res://scripts/views/territory_view.gd" id="8_territory"]
 [ext_resource type="Script" path="res://scripts/views/buildings_view.gd" id="9_buildings"]
+[ext_resource type="Script" path="res://scripts/world/game_commands.gd" id="10_commands"]
+[ext_resource type="Script" path="res://scripts/build/build_controller.gd" id="11_build"]
+[ext_resource type="Script" path="res://scripts/views/ghost_view.gd" id="12_ghost"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
 
 [node name="World" type="Node" parent="."]
 script = ExtResource("7_world")
+
+[node name="Commands" type="Node" parent="."]
+script = ExtResource("10_commands")
+
+[node name="BuildController" type="Node" parent="."]
+script = ExtResource("11_build")
 
 [node name="Map" parent="." instance=ExtResource("2_map")]
 
@@ -26,8 +34,8 @@ script = ExtResource("8_territory")
 [node name="Buildings" type="Node2D" parent="Views"]
 script = ExtResource("9_buildings")
 
-[node name="TimeProbe" type="Node2D" parent="."]
-script = ExtResource("3_probe")
+[node name="Ghost" type="Node2D" parent="Views"]
+script = ExtResource("12_ghost")
 
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("4_camera")

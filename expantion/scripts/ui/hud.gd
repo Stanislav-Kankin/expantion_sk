@@ -1,28 +1,37 @@
 extends CanvasLayer
 ## Интерфейс поверх карты. CanvasLayer рисуется в координатах экрана и не двигается с камерой.
-## Кнопки крупные — под палец. Кнопки скоростей строятся из GameTime.speeds (из данных).
+## Кнопки крупные — под палец. Списки кнопок строятся из данных (скорости, здания, ресурсы).
 
 const BUTTON_SIZE: Vector2 = Vector2(96, 64)
+const BUILD_BUTTON_SIZE: Vector2 = Vector2(190, 72)
 const FONT_SIZE: int = 24
+const SMALL_FONT_SIZE: int = 18
+const TOAST_SECONDS: float = 1.8
 
+var _world: WorldState
+var _build: BuildController
 var _speed_buttons: Array[Button] = []
+var _resource_labels: Dictionary[String, Label] = {}
+var _build_buttons: Dictionary[String, Button] = {}
+var _toast_tween: Tween
 
 ## %Имя — доступ к узлу с флагом «уникальное имя в сцене», путь до него неважен.
 @onready var _pause_button: Button = %PauseButton
 @onready var _speed_box: HBoxContainer = %SpeedButtons
 @onready var _cell_label: Label = %CellLabel
+@onready var _resource_bar: HBoxContainer = %ResourceBar
+@onready var _build_menu: HBoxContainer = %BuildMenu
+@onready var _confirm_button: Button = %ConfirmButton
+@onready var _cancel_button: Button = %CancelButton
+@onready var _toast: Label = %Toast
 
 
 func _ready() -> void:
 	var group: ButtonGroup = ButtonGroup.new()  # в группе нажата только одна кнопка
 	for i: int in GameTime.speeds.size():
-		var button: Button = Button.new()
-		button.text = "×" + _format_speed(GameTime.speeds[i])
+		var button: Button = _make_button("×" + _format_speed(GameTime.speeds[i]), BUTTON_SIZE, FONT_SIZE)
 		button.toggle_mode = true
 		button.button_group = group
-		button.focus_mode = Control.FOCUS_NONE  # иначе Space «нажмёт» кнопку в фокусе
-		button.custom_minimum_size = BUTTON_SIZE
-		button.add_theme_font_size_override("font_size", FONT_SIZE)
 		button.pressed.connect(GameTime.set_speed_index.bind(i))
 		_speed_box.add_child(button)
 		_speed_buttons.append(button)
@@ -30,15 +39,57 @@ func _ready() -> void:
 	_pause_button.pressed.connect(GameTime.toggle_pause)
 	GameTime.speed_changed.connect(_on_speed_changed)
 	EventBus.cell_tapped.connect(_on_cell_tapped)
-	_refresh()
+	EventBus.message_shown.connect(_show_toast)
+	_refresh_time()
 
+
+## Вызывается из main после создания мира.
+func setup(world: WorldState, build: BuildController) -> void:
+	_world = world
+	_build = build
+
+	for res_id: String in GameData.resource_ids:
+		var label: Label = Label.new()
+		label.add_theme_font_size_override("font_size", 20)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 6)
+		_resource_bar.add_child(label)
+		_resource_labels[res_id] = label
+
+	for def: BuildingDef in GameData.get_buildable():
+		var text: String = "%s\n%s" % [def.display_name, GameData.format_cost(def.cost)]
+		var button: Button = _make_button(text, BUILD_BUTTON_SIZE, SMALL_FONT_SIZE)
+		button.toggle_mode = true
+		button.pressed.connect(_on_build_button.bind(def.id))
+		_build_menu.add_child(button)
+		_build_buttons[def.id] = button
+
+	_confirm_button.pressed.connect(_build.confirm)
+	_cancel_button.pressed.connect(_build.cancel)
+	_world.get_store(WorldState.PLAYER_ID).changed.connect(_refresh_resources)
+	_build.state_changed.connect(_refresh_build)
+	_build.ghost_changed.connect(_refresh_build)
+	_refresh_resources()
+	_refresh_build()
+
+
+func _make_button(text: String, min_size: Vector2, font_size: int) -> Button:
+	var button: Button = Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE  # иначе Space «нажмёт» кнопку в фокусе
+	button.custom_minimum_size = min_size
+	button.add_theme_font_size_override("font_size", font_size)
+	return button
+
+
+# --- Время ---
 
 func _on_speed_changed(_multiplier: float, _paused: bool) -> void:
-	_refresh()
+	_refresh_time()
 
 
 ## Обновляем состояние кнопок без повторной отправки сигнала pressed.
-func _refresh() -> void:
+func _refresh_time() -> void:
 	_pause_button.set_pressed_no_signal(GameTime.paused)
 	for i: int in _speed_buttons.size():
 		_speed_buttons[i].set_pressed_no_signal(i == GameTime.speed_index)
@@ -51,5 +102,46 @@ func _format_speed(value: float) -> String:
 	return str(value)
 
 
+# --- Ресурсы и стройка ---
+
+func _refresh_resources() -> void:
+	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
+	for res_id: String in _resource_labels:
+		_resource_labels[res_id].text = "%s: %d" % [GameData.resource_name(res_id), store.get_amount(res_id)]
+	for def_id: String in _build_buttons:
+		_build_buttons[def_id].disabled = not store.can_afford(GameData.get_building(def_id).cost)
+
+
+func _on_build_button(def_id: String) -> void:
+	# Повторное нажатие на выбранное здание — выйти из режима стройки.
+	if _build.is_active() and _build.active_def.id == def_id:
+		_build.cancel()
+	else:
+		_build.start(def_id)
+
+
+func _refresh_build() -> void:
+	var active_id: String = _build.active_def.id if _build.is_active() else ""
+	for def_id: String in _build_buttons:
+		_build_buttons[def_id].set_pressed_no_signal(def_id == active_id)
+	_cancel_button.visible = _build.is_active()
+	_confirm_button.visible = _build.awaiting_confirm
+	_confirm_button.disabled = _build.ghost_reason != ""
+
+
+# --- Сообщения ---
+
 func _on_cell_tapped(cell: Vector2i) -> void:
 	_cell_label.text = "Клетка: %d, %d" % [cell.x, cell.y]
+
+
+## Всплывающее сообщение: показать и плавно скрыть. Tween — анимация свойства во времени.
+func _show_toast(text: String) -> void:
+	_toast.text = text
+	_toast.modulate.a = 1.0
+	_toast.visible = true
+	if _toast_tween != null:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(TOAST_SECONDS)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
