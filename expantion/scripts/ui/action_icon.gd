@@ -3,7 +3,7 @@ extends Button
 ## Квадратная кнопка с иконкой, нарисованной кодом (своей графики пока нет — этап 8).
 ## Неактивная — серая.
 
-enum Kind { DEMOLISH, REPAIR, UPGRADE, TRAIN }
+enum Kind { DEMOLISH, REPAIR, UPGRADE, TRAIN, STORAGE }
 
 const SIZE: Vector2 = Vector2(64, 64)
 const ACTIVE: Color = Color(0.95, 0.95, 0.9)
@@ -52,3 +52,10 @@ func _draw() -> void:
 			draw_circle(mid + Vector2(0, -s * 0.2), s * 0.1, c)
 			draw_rect(Rect2(mid.x - s * 0.11, mid.y - s * 0.08, s * 0.22, s * 0.32), c)
 			draw_line(mid + Vector2(s * 0.08, s * 0.2), mid + Vector2(s * 0.26, -s * 0.3), c, 3.0)
+		Kind.STORAGE:
+			# Ящик с крышкой и стрелкой внутрь — «принимать ресурсы».
+			draw_rect(Rect2(mid.x - s * 0.26, mid.y - s * 0.05, s * 0.52, s * 0.3), c, false, 3.0)
+			draw_line(mid + Vector2(-s * 0.3, -s * 0.05), mid + Vector2(s * 0.3, -s * 0.05), c, 4.0)
+			draw_line(mid + Vector2(0, -s * 0.34), mid + Vector2(0, s * 0.1), c, 4.0)
+			draw_polyline(PackedVector2Array([mid + Vector2(-s * 0.1, 0), mid + Vector2(0, s * 0.1),
+				mid + Vector2(s * 0.1, 0)]), c, 4.0)

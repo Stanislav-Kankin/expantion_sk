@@ -382,6 +382,12 @@ func _describe_building(b: Building) -> String:
 			parts.append("очередь найма пуста")
 		else:
 			parts.append("в очереди %d, найм %d%%" % [b.train_queue.size(), roundi(_units.get_train_progress(b) * 100.0)])
+	if b.def.warehouse_capacity > 0:
+		var stock_parts: PackedStringArray = []
+		for res_id: String in GameData.resource_ids:
+			if b.stock.get(res_id, 0) > 0:
+				stock_parts.append("%s %d" % [GameData.resource_name(res_id), b.stock[res_id]])
+		parts.append("лежит: " + (", ".join(stock_parts) if not stock_parts.is_empty() else "пусто"))
 	if b.def.power_radius > 0.0:
 		parts.append("питает радиус %s" % String.num(b.def.power_radius).replace(".", ","))
 	if b.get_job_slots() > 0:

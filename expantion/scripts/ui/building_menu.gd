@@ -41,6 +41,9 @@ var _upgrade_button: Button
 var _upgrade_box: VBoxContainer
 ## Что даст следующий уровень и почему улучшить пока нельзя.
 var _upgrade_info: Label
+# Склад: флажки «принимать» по ресурсам и сколько лежит
+var _storage_box: VBoxContainer
+var _storage_checks: Dictionary[String, CheckButton] = {}
 # Найм
 var _train_box: VBoxContainer
 var _train_buttons: Dictionary[String, Button] = {}
@@ -72,6 +75,7 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 	_build_repair()
 	_build_upgrade()
 	_build_train()
+	_build_storage()
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -80,7 +84,8 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 	add_child(row)
 	_icon_row = row
 	for entry: Array in [["demolish", ActionIcon.Kind.DEMOLISH], ["repair", ActionIcon.Kind.REPAIR],
-			["upgrade", ActionIcon.Kind.UPGRADE], ["train", ActionIcon.Kind.TRAIN]]:
+			["upgrade", ActionIcon.Kind.UPGRADE], ["train", ActionIcon.Kind.TRAIN],
+			["storage", ActionIcon.Kind.STORAGE]]:
 		var icon: ActionIcon = ActionIcon.new(entry[1])
 		icon.pressed.connect(_on_icon.bind(str(entry[0])))
 		row.add_child(icon)
@@ -156,10 +161,12 @@ func refresh() -> void:
 	var can_demolish: bool = _commands.check_demolish(WorldState.PLAYER_ID, b) == ""
 	var can_train: bool = b.constructed and not b.def.trains.is_empty()
 	var available: Dictionary[String, bool] = {"demolish": can_demolish, "repair": can_repair,
-		"upgrade": can_upgrade, "train": can_train}
+		"upgrade": can_upgrade, "train": can_train,
+		"storage": b.constructed and b.def.warehouse_capacity > 0}
 	for key: String in _icons:
 		var icon: ActionIcon = _icons[key]
-		icon.visible = key != "train" or not b.def.trains.is_empty()  # «солдат» — только у казармы
+		icon.visible = (key != "train" or not b.def.trains.is_empty()) \
+			and (key != "storage" or b.def.warehouse_capacity > 0)  # «солдат» — у казармы, «ящик» — у склада
 		icon.disabled = not available[key]
 		if not available[key] and _section == key:
 			_section = ""
@@ -170,6 +177,7 @@ func refresh() -> void:
 	_repair_box.visible = _section == "repair"
 	_upgrade_box.visible = _section == "upgrade"
 	_train_box.visible = _section == "train"
+	_storage_box.visible = _section == "storage"
 	match _section:
 		"demolish":
 			_refresh_demolish()
@@ -179,6 +187,8 @@ func refresh() -> void:
 			_refresh_upgrade()
 		"train":
 			_refresh_train()
+		"storage":
+			_refresh_storage()
 
 
 # --- Снос ---
@@ -358,6 +368,36 @@ func _refresh_train() -> void:
 
 
 # --- Общее ---
+
+# --- Склад ---
+
+func _build_storage() -> void:
+	_storage_box = VBoxContainer.new()
+	_storage_box.add_theme_constant_override("separation", 4)
+	_detail.add_child(_storage_box)
+	var title: Label = Label.new()
+	title.text = "Принимать ресурсы:"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	_storage_box.add_child(title)
+	for res_id: String in GameData.resource_ids:
+		var check: CheckButton = CheckButton.new()
+		check.focus_mode = Control.FOCUS_NONE
+		check.custom_minimum_size = Vector2(320, 48)
+		check.add_theme_font_size_override("font_size", 20)
+		check.toggled.connect(func(on: bool) -> void:
+			_report(_commands.set_warehouse_accepts(WorldState.PLAYER_ID, _building, res_id, on)))
+		_storage_box.add_child(check)
+		_storage_checks[res_id] = check
+
+
+func _refresh_storage() -> void:
+	var b: Building = _building
+	for res_id: String in _storage_checks:
+		var check: CheckButton = _storage_checks[res_id]
+		check.text = "%s  %d/%d" % [GameData.resource_name(res_id), b.stock.get(res_id, 0), b.def.warehouse_capacity]
+		check.set_pressed_no_signal(b.accepts.get(res_id, false))
+
 
 func _make_button(min_size: Vector2, text: String = "", font_size: int = SMALL_FONT) -> Button:
 	var button: Button = Button.new()

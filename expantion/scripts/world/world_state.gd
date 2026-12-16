@@ -37,6 +37,10 @@ var _next_building_id: int = 1
 var _sites: Array[Building] = []
 ## Готовые склады по фракциям.
 var _storages: Dictionary[int, Array] = {}
+## Готовые склады-хранилища (здание «Склад») по фракциям.
+var _warehouses: Dictionary[int, Array] = {}
+## Идёт загрузка: общий счёт восстанавливается по одному ресурсу, склады не подрезаем.
+var _loading: bool = false
 ## Клетка -> id здания на ней.
 var _occupied: Dictionary[Vector2i, int] = {}
 ## Клетка -> владелец территории. Зоны одной фракции объединяются.
@@ -215,7 +219,82 @@ func get_territory() -> Dictionary[Vector2i, int]:
 func get_store(owner_id: int) -> ResourceStore:
 	if not _stores.has(owner_id):
 		_stores[owner_id] = ResourceStore.new()
+		# Потратили сразу (улучшение, найм, ремонт) больше, чем лежит на базе, — добираем со складов.
+		_stores[owner_id].changed.connect(_clamp_warehouses.bind(owner_id))
 	return _stores[owner_id]
+
+
+# --- Склады ---
+
+func get_warehouses(owner_id: int) -> Array[Building]:
+	var result: Array[Building] = []
+	result.assign(_warehouses.get(owner_id, []))
+	return result
+
+
+## Сколько ресурса лежит на базе: общий счёт минус то, что на складах.
+func get_base_stock(owner_id: int, res_id: String) -> int:
+	var amount: int = get_store(owner_id).get_amount(res_id)
+	for wh: Building in _warehouses.get(owner_id, []):
+		amount -= wh.stock.get(res_id, 0)
+	return maxi(0, amount)
+
+
+## Сколько ещё влезет на склад с учётом того, что уже несут.
+func get_warehouse_room(wh: Building, res_id: String) -> int:
+	return wh.def.warehouse_capacity - wh.stock.get(res_id, 0) - wh.stock_incoming.get(res_id, 0)
+
+
+## Склад принимает ресурс (флажок в меню) — через GameCommands.
+func set_warehouse_accepts(wh: Building, res_id: String, on: bool) -> void:
+	wh.accepts[res_id] = on
+	building_changed.emit(wh)
+
+
+## Положить на склад (ресурс уже добавлен в общий счёт).
+func add_to_warehouse(wh: Building, res_id: String, amount: int) -> void:
+	wh.stock[res_id] = wh.stock.get(res_id, 0) + amount
+	building_changed.emit(wh)
+
+
+## Взять со склада и из общего счёта.
+func take_from_warehouse(wh: Building, res_id: String, amount: int) -> void:
+	wh.stock[res_id] = maxi(0, wh.stock.get(res_id, 0) - amount)
+	var cost: Dictionary[String, int] = {res_id: amount}
+	get_store(wh.owner_id).spend(cost)
+	building_changed.emit(wh)
+
+
+## На складах не может лежать больше общего счёта: лишнее снимаем со складов по порядку.
+func _clamp_warehouses(owner_id: int) -> void:
+	var list: Array = _warehouses.get(owner_id, [])
+	if list.is_empty() or _loading:
+		return
+	var store: ResourceStore = get_store(owner_id)
+	for res_id: String in GameData.resource_ids:
+		var excess: int = -store.get_amount(res_id)
+		for wh: Building in list:
+			excess += wh.stock.get(res_id, 0)
+		for wh: Building in list:
+			if excess <= 0:
+				break
+			var take: int = mini(excess, wh.stock.get(res_id, 0))
+			if take > 0:
+				wh.stock[res_id] -= take
+				excess -= take
+				building_changed.emit(wh)
+
+
+## Склад исчез — его запас пропадает из общего счёта.
+func _lose_warehouse_stock(wh: Building) -> void:
+	var lost: Dictionary[String, int] = {}
+	for res_id: String in wh.stock:
+		if wh.stock[res_id] > 0:
+			lost[res_id] = wh.stock[res_id]
+	wh.stock.clear()
+	_warehouses.get(wh.owner_id, []).erase(wh)
+	if not lost.is_empty():
+		get_store(wh.owner_id).spend(lost)
 
 
 ## Можно ли поставить здание сюда по месту (без учёта ресурсов). "" — можно, иначе причина.
@@ -282,6 +361,10 @@ func complete_building(b: Building) -> void:
 		if not _storages.has(b.owner_id):
 			_storages[b.owner_id] = []
 		_storages[b.owner_id].append(b)
+	if b.def.warehouse_capacity > 0:
+		if not _warehouses.has(b.owner_id):
+			_warehouses[b.owner_id] = []
+		_warehouses[b.owner_id].append(b)
 	if _claim_territory(b.owner_id, b.get_center(), b.def.territory_radius):
 		territory_changed.emit()
 	building_completed.emit(b)
@@ -339,7 +422,20 @@ func transfer_buildings(list: Array[Building], new_owner: int) -> void:
 			continue
 		if _storages.has(old_owner):
 			_storages[old_owner].erase(b)
+		# Захваченный склад переходит вместе с запасом.
+		var moved: Dictionary[String, int] = {}
+		if b.constructed and b.def.warehouse_capacity > 0:
+			moved = b.stock.duplicate()
+			_lose_warehouse_stock(b)
+			b.stock_incoming.clear()
 		b.owner_id = new_owner
+		if b.constructed and b.def.warehouse_capacity > 0:
+			if not _warehouses.has(new_owner):
+				_warehouses[new_owner] = []
+			_warehouses[new_owner].append(b)
+			for res_id: String in moved:
+				get_store(new_owner).add(res_id, moved[res_id])
+				b.stock[res_id] = moved[res_id]
 		if b.constructed and b.def.is_storage:
 			if not _storages.has(new_owner):
 				_storages[new_owner] = []
@@ -360,6 +456,8 @@ func remove_building(b: Building) -> void:
 	_repairing.erase(b)
 	if _storages.has(b.owner_id):
 		_storages[b.owner_id].erase(b)
+	if b.def.warehouse_capacity > 0:
+		_lose_warehouse_stock(b)
 	for cell: Vector2i in b.get_cells():
 		_occupied.erase(cell)
 		passability_changed.emit(cell, is_passable(cell))
@@ -414,6 +512,7 @@ func save_state() -> Dictionary:
 			"depleted_elapsed": b.depleted_elapsed,
 			"train_queue": b.train_queue, "train_elapsed": b.train_elapsed,
 			"repair_hp_left": b.repair_hp_left,
+			"stock": b.stock, "accepts": b.accepts,
 		})
 	var stores: Dictionary = {}
 	for owner_id: int in _stores:
@@ -433,6 +532,7 @@ func save_state() -> Dictionary:
 ## Восстановить мир. Здания ставятся обычным путём (с сигналами — системы сами их подхватят),
 ## потом поверх записываются сохранённые поля. Возвращает: старый id -> новое здание.
 func load_state(data: Dictionary) -> Dictionary:
+	_loading = true
 	var id_map: Dictionary = {}
 	for bd: Dictionary in data.get("buildings", []):
 		var def: BuildingDef = GameData.get_building(str(bd["def"]))
@@ -458,6 +558,12 @@ func load_state(data: Dictionary) -> Dictionary:
 		# Питание пересчитается системой энергии, но до первого пересчёта дома не должны «обесточиться».
 		b.powered = bool(bd.get("powered", false))
 		b.depleted_elapsed = float(bd.get("depleted_elapsed", 0))
+		var stock: Dictionary = bd.get("stock", {})
+		for res_id: String in stock:
+			b.stock[res_id] = int(stock[res_id])
+		var accepts: Dictionary = bd.get("accepts", {})
+		for res_id: String in accepts:
+			b.accepts[res_id] = bool(accepts[res_id])
 		if bool(bd.get("upgrading", false)):
 			start_upgrade(b)
 			b.upgrade_elapsed = float(bd.get("upgrade_elapsed", 0))
@@ -468,6 +574,9 @@ func load_state(data: Dictionary) -> Dictionary:
 		var amounts: Dictionary = stores[key]
 		for res_id: String in amounts:
 			store.add(res_id, int(amounts[res_id]) - store.get_amount(res_id))
+	_loading = false
+	for owner_id: int in _warehouses:
+		_clamp_warehouses(owner_id)
 	var priorities: Dictionary = data.get("priorities", {})
 	for key: String in priorities:
 		var order: Array[String] = []

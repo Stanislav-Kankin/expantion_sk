@@ -154,7 +154,8 @@ func _on_building_removed(b: Building) -> void:
 func _remove_worker(w: Worker) -> void:
 	_release_reservations(w)
 	if w.is_carrying() and w.carry_res != GARBAGE:
-		if w.step == Worker.Step.TO_SITE and w.target_building != null and _world.has_building(w.target_building):
+		if (w.step == Worker.Step.TO_SITE or w.step == Worker.Step.TO_PICKUP) and w.target_building != null \
+				and _world.has_building(w.target_building):
 			var site: Building = w.target_building
 			site.incoming[w.carry_res] = site.incoming.get(w.carry_res, 0) - w.carry_amount
 		_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)
@@ -250,33 +251,84 @@ func _find_job(w: Worker) -> void:
 			_go_home_if_away(w)
 
 
-## Носильщик у склада ищет стройку (в порядке постановки), которой нужен ресурс со склада.
+## Носильщик ищет стройку (в порядке постановки), которой нужен ресурс, и берёт его
+## в ближайшем к стройке хранилище, где он есть: на базе или на складе.
+## Ресурс снимается со счёта сразу (бронь), рабочий идёт за ним, потом на стройку.
 func _find_carrier_job(w: Worker) -> void:
-	var storage: Building = _world.get_storage(w.owner_id)
-	if storage == null:
+	var base: Building = _world.get_storage(w.owner_id)
+	if base == null:
 		return
-	if not _is_near(w, storage):
-		_send_to_building(w, storage, Worker.Step.TO_HOME)  # сначала дойти до склада
-		return
-	var store: ResourceStore = _world.get_store(w.owner_id)
 	for site: Building in _world.get_sites():
 		if site.owner_id != w.owner_id:
 			continue
 		for res_id: String in site.def.cost:
 			var need: int = site.get_remaining_need(res_id)
-			var have: int = store.get_amount(res_id)
-			if need <= 0 or have <= 0:
+			if need <= 0:
 				continue
-			if not _send_to_building(w, site, Worker.Step.TO_SITE):
-				break  # до этой стройки не дойти — пробуем следующую
-			var amount: int = mini(_carry_amount, mini(need, have))
-			var cost: Dictionary[String, int] = {res_id: amount}
-			store.spend(cost)
+			var source: Building = _nearest_source(w.owner_id, res_id, site)
+			if source == null:
+				continue
+			var sent: bool
+			if _is_near(w, source):
+				sent = _send_to_building(w, site, Worker.Step.TO_SITE)
+			else:
+				sent = _send_to_building(w, source, Worker.Step.TO_PICKUP)
+			if not sent:
+				break  # не дойти — пробуем следующую стройку
+			var amount: int = mini(_carry_amount, mini(need, _available_at(source, res_id)))
+			_take_from_source(source, res_id, amount)
 			site.incoming[res_id] = site.incoming.get(res_id, 0) + amount
 			w.carry_res = res_id
 			w.carry_amount = amount
 			w.target_building = site
 			return
+	# Работы нет — ждать у базы.
+	if not _is_near(w, base):
+		_send_to_building(w, base, Worker.Step.TO_HOME)
+
+
+## Ближайшее к стройке хранилище (база или склад), где есть ресурс.
+func _nearest_source(owner_id: int, res_id: String, site: Building) -> Building:
+	var best: Building = null
+	var best_d: float = INF
+	var candidates: Array[Building] = _world.get_warehouses(owner_id)
+	candidates.append(_world.get_storage(owner_id))
+	for b: Building in candidates:
+		if b == null or _available_at(b, res_id) <= 0:
+			continue
+		var d: float = b.get_center().distance_squared_to(site.get_center())
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
+
+
+func _available_at(source: Building, res_id: String) -> int:
+	if source.def.warehouse_capacity > 0:
+		return source.stock.get(res_id, 0)
+	return _world.get_base_stock(source.owner_id, res_id)
+
+
+func _take_from_source(source: Building, res_id: String, amount: int) -> void:
+	if source.def.warehouse_capacity > 0:
+		_world.take_from_warehouse(source, res_id, amount)
+	else:
+		var cost: Dictionary[String, int] = {res_id: amount}
+		_world.get_store(source.owner_id).spend(cost)
+
+
+## Ближайший к рабочему склад, который принимает ресурс и где хватит места, или null.
+func _pick_warehouse(w: Worker) -> Building:
+	var best: Building = null
+	var best_d: float = INF
+	for wh: Building in _world.get_warehouses(w.owner_id):
+		if not wh.accepts.get(w.carry_res, false) or _world.get_warehouse_room(wh, w.carry_res) < w.carry_amount:
+			continue
+		var d: float = wh.get_center().distance_squared_to(w.pos)
+		if d < best_d:
+			best_d = d
+			best = wh
+	return best
 
 
 ## Добытчик ищет ближайшую свободную залежь своего типа в радиусе своего здания.
@@ -387,7 +439,14 @@ func _finish_extraction(w: Worker) -> void:
 		_go_idle(w, 0.0)  # залежь кончилась раньше — ищем другую
 
 
+## Добытое — на склад, который принимает этот ресурс и где есть место; иначе на базу.
 func _go_to_storage(w: Worker) -> void:
+	var wh: Building = _pick_warehouse(w)
+	if wh != null and _send_to_building(w, wh, Worker.Step.TO_STORAGE):
+		wh.stock_incoming[w.carry_res] = wh.stock_incoming.get(w.carry_res, 0) + w.carry_amount
+		w.target_building = wh
+		return
+	w.target_building = null
 	var storage: Building = _world.get_storage(w.owner_id)
 	if storage == null or not _send_to_building(w, storage, Worker.Step.TO_STORAGE):
 		_go_idle(w, RETRY_DELAY)
@@ -466,12 +525,22 @@ func _arrive(w: Worker) -> void:
 			else:
 				_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)  # стройки уже нет — вернём на склад
 			_drop_cargo(w)
-			_return_home(w)
+			_go_idle(w, 0.0)  # сразу ищет следующую доставку; работы нет — вернётся к базе
+		Worker.Step.TO_PICKUP:
+			# Взял ресурс в хранилище — несёт на стройку.
+			var target: Building = w.target_building
+			if not _world.has_building(target) or target.constructed \
+					or not _send_to_building(w, target, Worker.Step.TO_SITE):
+				_abort(w)
 		Worker.Step.TO_DEPOSIT:
 			w.state = Worker.State.WORKING
 			w.timer = w.home.def.get_work_time(w.home.level)
 		Worker.Step.TO_STORAGE:
+			var wh: Building = w.target_building
 			_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)
+			if wh != null and _world.has_building(wh) and wh.owner_id == w.owner_id:
+				wh.stock_incoming[w.carry_res] = maxi(0, wh.stock_incoming.get(w.carry_res, 0) - w.carry_amount)
+				_world.add_to_warehouse(wh, w.carry_res, w.carry_amount)
 			_drop_cargo(w)
 			_return_home(w)
 		Worker.Step.TO_HOUSE:
@@ -507,7 +576,7 @@ func _return_home(w: Worker) -> void:
 ## Дойти не получилось: снимаем брони и возвращаем груз, ждём и пробуем снова.
 func _abort(w: Worker) -> void:
 	_release_reservations(w)
-	if w.step == Worker.Step.TO_SITE and w.is_carrying():
+	if (w.step == Worker.Step.TO_SITE or w.step == Worker.Step.TO_PICKUP) and w.is_carrying():
 		var site: Building = w.target_building
 		if _world.has_building(site):
 			site.incoming[w.carry_res] = site.incoming.get(w.carry_res, 0) - w.carry_amount
@@ -521,6 +590,11 @@ func _release_reservations(w: Worker) -> void:
 		_reserved_deposits.erase(w.goal_cell)
 	if w.step == Worker.Step.TO_HOUSE and w.target_building != null:
 		_reserved_houses.erase(w.target_building.id)
+		w.target_building = null
+	# Добытчик шёл на склад — снимаем бронь места.
+	if w.step == Worker.Step.TO_STORAGE and w.target_building != null:
+		var wh: Building = w.target_building
+		wh.stock_incoming[w.carry_res] = maxi(0, wh.stock_incoming.get(w.carry_res, 0) - w.carry_amount)
 		w.target_building = null
 
 

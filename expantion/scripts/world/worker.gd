@@ -8,7 +8,7 @@ extends RefCounted
 enum Kind { CARRIER, EXTRACTOR, PRODUCER, OPERATOR, COLLECTOR }
 enum State { IDLE, WALKING, WORKING }
 ## Зачем он идёт — что делать по прибытии.
-enum Step { NONE, TO_SITE, TO_DEPOSIT, TO_STORAGE, TO_HOME, TO_HOUSE, TO_DUMP }
+enum Step { NONE, TO_SITE, TO_DEPOSIT, TO_STORAGE, TO_HOME, TO_HOUSE, TO_DUMP, TO_PICKUP }
 
 var id: int = 0
 var owner_id: int = 0

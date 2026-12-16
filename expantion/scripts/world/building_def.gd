@@ -57,6 +57,8 @@ var attack_cooldown: float = 1.0
 var capturable: bool = false
 ## Можно ли снести командой игрока (база — нельзя).
 var demolishable: bool = true
+## Склад: сколько единиц каждого ресурса вмещает (0 — не склад).
+var warehouse_capacity: int = 0
 ## Ставится линией: два нажатия — начало и конец (заграждение).
 var line_build: bool = false
 ## Наибольшая длина линии в клетках.
@@ -207,6 +209,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.attack_range = float(attack.get("range", 0))
 	def.attack_cooldown = float(attack.get("cooldown", 1.0))
 	def.capturable = bool(d.get("capturable", false))
+	def.warehouse_capacity = int(d.get("warehouse_capacity", 0))
 	def.line_build = bool(d.get("line_build", false))
 	def.line_max_length = int(d.get("line_max_length", 1))
 	for lvl: Dictionary in d.get("levels", []):

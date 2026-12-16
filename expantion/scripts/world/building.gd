@@ -16,6 +16,11 @@ var constructed: bool = false
 ## Стройка: сколько уже принесли и сколько несут прямо сейчас.
 var delivered: Dictionary[String, int] = {}
 var incoming: Dictionary[String, int] = {}
+## Склад: что лежит, сколько уже несут сюда добытчики и какие ресурсы принимает.
+## Эти ресурсы входят в общий счёт фракции (ResourceStore); на базе лежит остальное.
+var stock: Dictionary[String, int] = {}
+var stock_incoming: Dictionary[String, int] = {}
+var accepts: Dictionary[String, bool] = {}
 ## Сколько секунд идёт стройка после доставки.
 var build_elapsed: float = 0.0
 ## Жилой дом: сколько жителей и сколько секунд копится рост следующего.

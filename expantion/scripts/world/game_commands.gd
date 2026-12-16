@@ -68,6 +68,16 @@ func place_line(owner_id: int, def_id: String, from: Vector2i, to: Vector2i) -> 
 	return placed
 
 
+## Склад: принимать ли ресурс (флажок в меню склада).
+func set_warehouse_accepts(owner_id: int, b: Building, res_id: String, on: bool) -> String:
+	if b == null or not _world.has_building(b) or b.owner_id != owner_id or b.def.warehouse_capacity <= 0:
+		return "Это не ваш склад"
+	if not GameData.resource_ids.has(res_id):
+		return "Нет такого ресурса"
+	_world.set_warehouse_accepts(b, res_id, on)
+	return ""
+
+
 ## Новый порядок приоритетов работ: должен содержать все категории ровно по одному разу.
 func set_job_priorities(owner_id: int, order: Array[String]) -> String:
 	var expected: Array[String] = GameData.job_category_ids.duplicate()
