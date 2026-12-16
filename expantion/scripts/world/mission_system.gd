@@ -29,7 +29,7 @@ func is_finished() -> bool:
 	return _index >= _missions.size()
 
 
-## Текст для интерфейса: «Задача 3/12: Постройте лесоруба (0/1)».
+## Текст для интерфейса: «Задача 3/12: Постройте лесопилку (0/1)».
 func get_text() -> String:
 	if is_finished():
 		return "Все задачи выполнены!"

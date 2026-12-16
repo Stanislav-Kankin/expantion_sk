@@ -8,6 +8,8 @@
 	"buildings": {
 		"base": {
 			"name": "База",
+			"_note_capture": "GDD: базу нельзя разрушить — HP не падает ниже 1, её захватывают пехотой",
+			"capturable": true,
 			"letter": "Б",
 			"size": [3, 3],
 			"territory_radius": 10,
@@ -135,7 +137,7 @@
 		},
 		"lumberjack": {
 			"_todo": "TODO: баланс — цена, время стройки, радиус и время работы временные",
-			"name": "Лесоруб",
+			"name": "Лесопилка",
 			"letter": "Л",
 			"size": [2, 1],
 			"territory_radius": 0,
@@ -200,13 +202,17 @@
 			"color": "#e8e8e8",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
-			"hp": 200
+			"hp": 200,
+			"_note_attack": "Из CLAUDE.md: маяк стреляет по врагам в радиусе 6. Работает без энергии (решение этапа 5). TODO: баланс — урон и перезарядка",
+			"needs_power": false,
+			"attack": {"damage": 5, "range": 6, "cooldown": 1.0}
 		},
 		"landfill": {
 			"_todo": "TODO: баланс — цена и время стройки временные",
-			"name": "Полигон",
-			"letter": "П",
-			"size": [2, 4],
+			"_note_name": "Решение автора: полигон переименован в мусоросжигатель, размер 2×2",
+			"name": "Мусоросжигатель",
+			"letter": "Мс",
+			"size": [2, 2],
 			"territory_radius": 0,
 			"cost": {
 				"wood": 4,
@@ -301,6 +307,39 @@
 				"category": "extraction",
 				"slots": 2
 			}
+		},
+		"tower": {
+			"_note": "Автооборона (этап 5): только стреляет, территории не даёт, нужна энергия",
+			"_todo": "TODO: баланс — все цифры черновые",
+			"name": "Башня",
+			"letter": "Т",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {
+				"stone": 5,
+				"iron": 3
+			},
+			"buildable": true,
+			"color": "#7d6b5d",
+			"build_time": 8,
+			"hp": 300,
+			"attack": {"damage": 8, "range": 7, "cooldown": 1.0}
+		},
+		"wall": {
+			"_note": "Заграждение (этап 5): клетка, через которую не пройти; энергия не нужна",
+			"_todo": "TODO: баланс — все цифры черновые",
+			"name": "Заграждение",
+			"letter": "#",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {
+				"stone": 2
+			},
+			"buildable": true,
+			"needs_power": false,
+			"color": "#5a5a5a",
+			"build_time": 2,
+			"hp": 200
 		}
 	},
 	"_note_sizes": "Размеры и рабочие места заданы автором. Неквадратные здания можно поворачивать на 90°."

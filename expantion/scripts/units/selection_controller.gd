@@ -66,6 +66,20 @@ func select_one(u: Unit) -> void:
 	changed.emit()
 
 
+## Приказ выделенным: если под точкой враг (юнит или здание) — атаковать, иначе идти.
+func order_at(cell_pos: Vector2, cell: Vector2i, world: WorldState) -> String:
+	if _selected.is_empty():
+		return ""
+	var enemy: Unit = _units.unit_at(cell_pos, PICK_RADIUS, func(u: Unit) -> bool:
+		return world.is_enemy(WorldState.PLAYER_ID, u.owner_id))
+	if enemy != null:
+		return _commands.attack(WorldState.PLAYER_ID, _selected, enemy, null)
+	var b: Building = world.get_building_at(cell)
+	if b != null and world.is_enemy(WorldState.PLAYER_ID, b.owner_id):
+		return _commands.attack(WorldState.PLAYER_ID, _selected, null, b)
+	return order_move(cell)
+
+
 ## Приказ выделенным идти к клетке.
 func order_move(cell: Vector2i) -> String:
 	if _selected.is_empty():

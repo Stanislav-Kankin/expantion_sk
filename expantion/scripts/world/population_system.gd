@@ -33,6 +33,9 @@ func setup(world: WorldState, economy: EconomySystem) -> void:
 	_world.building_upgraded.connect(func(_b: Building) -> void: changed.emit())
 	_world.building_completed.connect(_on_building_completed)
 	_world.building_removed.connect(_on_building_removed)
+	_world.building_owner_changed.connect(func(_b: Building, _old: int) -> void:
+		_assign_timer = 0.0
+		changed.emit())
 	_world.priorities_changed.connect(func(_owner_id: int) -> void: _assign_timer = 0.0)
 
 

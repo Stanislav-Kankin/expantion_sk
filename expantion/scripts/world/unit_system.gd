@@ -28,6 +28,8 @@ func setup(world: WorldState, pathfinder: Pathfinder, economy: EconomySystem) ->
 	_economy = economy
 	_world.building_completed.connect(_on_building_completed)
 	_world.building_removed.connect(_on_building_removed)
+	_world.building_owner_changed.connect(func(b: Building, old_owner: int) -> void:
+		_refund_queue(b, old_owner))
 
 
 func get_units() -> Array[Unit]:
@@ -109,6 +111,9 @@ func can_train_now(b: Building) -> bool:
 
 ## Отряд идёт к клетке: каждому — своя свободная клетка рядом с точкой приказа.
 func move_units(units: Array[Unit], goal: Vector2i) -> void:
+	for u: Unit in units:
+		u.target_unit = null
+		u.target_building = null
 	var slots: Array[Vector2i] = _formation_cells(goal, units.size())
 	for u: Unit in units:
 		if slots.is_empty():
@@ -124,6 +129,7 @@ func move_units(units: Array[Unit], goal: Vector2i) -> void:
 
 
 ## Проходимые клетки вокруг goal (по расширяющейся волне), не больше count.
+## Волна идёт только по проходимым клеткам — иначе отряд получил бы клетки в «карманах» за лесом.
 func _formation_cells(goal: Vector2i, count: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var queue: Array[Vector2i] = [goal]
@@ -134,12 +140,55 @@ func _formation_cells(goal: Vector2i, count: int) -> Array[Vector2i]:
 		checked += 1
 		if _pathfinder.is_walkable(cell):
 			result.append(cell)
+		var walkable: bool = _pathfinder.is_walkable(cell)
+		if not walkable and cell != goal and not result.is_empty():
+			continue  # сквозь препятствие не расширяемся (кроме самой цели: она может быть зданием)
 		for offset: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var next: Vector2i = cell + offset
 			if not seen.has(next) and _world.is_in_bounds(next):
 				seen[next] = true
 				queue.append(next)
 	return result
+
+
+## Приказ атаковать: юниты сами подойдут на дальность выстрела (это делает CombatSystem).
+func attack(units: Array[Unit], target_unit: Unit, target_building: Building) -> void:
+	for u: Unit in units:
+		u.target_unit = target_unit
+		u.target_building = target_building
+
+
+## Идти к цели: к клетке (юнит-цель) или к соседней с ней (здание). false — не дойти.
+func chase(u: Unit, goal: Vector2i, to_adjacent: bool) -> bool:
+	if not to_adjacent:
+		return _send(u, goal)
+	var full: Array[Vector2i] = _pathfinder.find_path_to_adjacent(u.get_cell(), goal)
+	if full.is_empty():
+		u.moving = false
+		return false
+	u.path.clear()
+	for i: int in range(1, full.size()):
+		u.path.append(full[i])
+	u.goal_cell = full[full.size() - 1]
+	u.moving = true
+	return true
+
+
+func stop(u: Unit) -> void:
+	u.path.clear()
+	u.moving = false
+
+
+## Ближайший к точке (в клетках) юнит, для которого filter(u) == true, или null.
+func unit_at(cell_pos: Vector2, radius: float, filter: Callable) -> Unit:
+	var best: Unit = null
+	var best_d: float = radius * radius
+	for u: Unit in _units:
+		var d: float = u.pos.distance_squared_to(cell_pos)
+		if d <= best_d and filter.call(u):
+			best_d = d
+			best = u
+	return best
 
 
 func _send(u: Unit, goal: Vector2i) -> bool:
@@ -197,6 +246,7 @@ func spawn(owner_id: int, def: UnitDef, cell: Vector2i) -> Unit:
 
 
 func remove_unit(u: Unit) -> void:
+	u.dead = true
 	_units.erase(u)
 	unit_removed.emit(u)
 	units_changed.emit()
@@ -254,12 +304,20 @@ func _on_building_removed(b: Building) -> void:
 	if not _barracks.has(b):
 		return
 	_barracks.erase(b)
-	var store: ResourceStore = _world.get_store(b.owner_id)
+	_refund_queue(b, b.owner_id)
+
+
+## Очередь найма пропадает, цена возвращается фракции owner_id целиком.
+func _refund_queue(b: Building, owner_id: int) -> void:
+	if b.train_queue.is_empty():
+		return
+	var store: ResourceStore = _world.get_store(owner_id)
 	for unit_id: String in b.train_queue:
 		var def: UnitDef = GameData.get_unit(unit_id)
 		for res_id: String in def.cost:
 			store.add(res_id, def.cost[res_id])
 	b.train_queue.clear()
+	b.train_elapsed = 0.0
 	units_changed.emit()
 
 

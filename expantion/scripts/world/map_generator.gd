@@ -3,7 +3,19 @@ class_name MapGenerator
 ## функция от координат: соседние клетки получают близкие значения, поэтому выходят пятна, а не крошка.
 
 
-static func generate_deposits(world: WorldState, seed_value: int, clear_center: Vector2i, clear_radius: float) -> void:
+## Где стоит вражеская база: на расстоянии distance от старта, направление — случайное от зерна.
+## Не ближе margin клеток к краю карты.
+static func pick_enemy_center(seed_value: int, start: Vector2i, distance: float, width: int, height: int,
+		margin: int = 8) -> Vector2i:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value + 777  # своё зерно, чтобы не зависеть от генерации залежей
+	var angle: float = rng.randf_range(0.0, TAU)
+	var c: Vector2 = Vector2(start) + Vector2.from_angle(angle) * distance
+	return Vector2i(clampi(roundi(c.x), margin, width - 1 - margin), clampi(roundi(c.y), margin, height - 1 - margin))
+
+
+## clear_centers — площадки без залежей (старт игрока, вражеская база).
+static func generate_deposits(world: WorldState, seed_value: int, clear_centers: Array[Vector2i], clear_radius: float) -> void:
 	var index: int = 0
 	# Свой генератор случайных чисел с тем же зерном: одно зерно — одна и та же карта и запасы.
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -18,8 +30,15 @@ static func generate_deposits(world: WorldState, seed_value: int, clear_center: 
 				var cell: Vector2i = Vector2i(x, y)
 				if world.get_deposit_id(cell) != "":
 					continue  # клетку уже занял тип, который идёт раньше в списке
-				if Vector2(cell).distance_to(Vector2(clear_center)) <= clear_radius:
+				if _is_clear(cell, clear_centers, clear_radius):
 					continue
 				if noise.get_noise_2d(x, y) > dep.threshold:
 					world.set_deposit(cell, dep_id, rng.randi_range(dep.amount_min, dep.amount_max))
 		index += 1
+
+
+static func _is_clear(cell: Vector2i, centers: Array[Vector2i], radius: float) -> bool:
+	for c: Vector2i in centers:
+		if Vector2(cell).distance_to(Vector2(c)) <= radius:
+			return true
+	return false

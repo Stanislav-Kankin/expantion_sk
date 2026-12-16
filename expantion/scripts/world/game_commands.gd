@@ -126,6 +126,22 @@ func move_units(owner_id: int, units: Array[Unit], cell: Vector2i) -> String:
 	return ""
 
 
+## Приказ атаковать юнита или здание (одно из двух). Цель должна быть вражеской.
+func attack(owner_id: int, units: Array[Unit], target_unit: Unit, target_building: Building) -> String:
+	var target_owner: int = target_unit.owner_id if target_unit != null else \
+		(target_building.owner_id if target_building != null else owner_id)
+	if not _world.is_enemy(owner_id, target_owner):
+		return "Это не враг"
+	var own: Array[Unit] = []
+	for u: Unit in units:
+		if u.owner_id == owner_id and _units.get_units().has(u):
+			own.append(u)
+	if own.is_empty():
+		return "Нет юнитов"
+	_units.attack(own, target_unit, target_building)
+	return ""
+
+
 ## Проверка улучшения здания (база: уровни 1–5). "" — можно.
 func check_upgrade(owner_id: int, b: Building) -> String:
 	if b == null or b.owner_id != owner_id or not b.constructed:

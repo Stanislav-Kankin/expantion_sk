@@ -4,10 +4,10 @@
 	"missions": [
 		{"text": "Постройте энергостанцию", "type": "build", "building": "power_station", "count": 1, "reward": {"wood": 10, "stone": 10}},
 		{"text": "Постройте ферму", "type": "build", "building": "farm", "count": 1, "reward": {"food": 10}},
-		{"text": "Постройте лесоруба", "type": "build", "building": "lumberjack", "count": 1, "reward": {"wood": 10}},
+		{"text": "Постройте лесопилку", "type": "build", "building": "lumberjack", "count": 1, "reward": {"wood": 10}},
 		{"text": "Постройте каменоломню", "type": "build", "building": "quarry", "count": 1, "reward": {"stone": 10}},
 		{"text": "Накопите 50 дерева", "type": "resource", "resource": "wood", "amount": 50, "reward": {"stone": 15}},
-		{"text": "Постройте полигон", "type": "build", "building": "landfill", "count": 1, "reward": {"wood": 15}},
+		{"text": "Постройте мусоросжигатель", "type": "build", "building": "landfill", "count": 1, "reward": {"wood": 15}},
 		{"text": "Достигните 15 жителей", "type": "population", "count": 15, "reward": {"food": 20}},
 		{"text": "Улучшите базу до 2-го уровня", "type": "base_level", "level": 2, "reward": {"iron": 10}},
 		{"text": "Постройте маяк", "type": "build", "building": "lighthouse", "count": 1, "reward": {"wood": 20, "stone": 20}},

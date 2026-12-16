@@ -14,6 +14,13 @@ var path: Array[Vector2i] = []
 ## Куда приказано прийти (для перестройки пути, если дорогу перегородили).
 var goal_cell: Vector2i = Vector2i.ZERO
 var moving: bool = false
+## Приказ «атаковать»: цель — юнит или здание (одно из двух). Без приказа стреляет по ближайшему врагу в радиусе.
+var target_unit: Unit = null
+var target_building: Building = null
+## Сколько ещё ждать до следующего выстрела.
+var cooldown_left: float = 0.0
+## Юнит погиб (ссылки на него могут ещё где-то лежать).
+var dead: bool = false
 
 
 func get_cell() -> Vector2i:

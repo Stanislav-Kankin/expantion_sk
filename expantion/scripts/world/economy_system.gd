@@ -5,10 +5,10 @@ extends Node
 ## Всё считается через GameTime.scaled(delta), поэтому пауза и ускорение действуют и здесь.
 ##
 ## Носильщик (склад): стоит у склада -> находит стройку, которой нужен ресурс -> несёт -> обратно.
-## Добытчик (лесоруб): ищет ближайшую залежь в радиусе -> добывает -> несёт на склад -> домой.
+## Добытчик (лесопилка): ищет ближайшую залежь в радиусе -> добывает -> несёт на склад -> домой.
 ## Производитель (ферма): работает в здании -> несёт продукт на склад -> обратно.
 ## Оператор (станция): просто дежурит в здании, пока он там — станция работает.
-## Мусорщик (полигон): идёт к дому, где больше всего мусора -> забирает -> несёт на полигон.
+## Мусорщик (мусоросжигатель): идёт к дому, где больше всего мусора -> забирает -> несёт на сжигание.
 ##
 ## Без энергии добытчик, производитель и мусорщик ждут у своего здания.
 ## При голоде все рабочие фракции ходят и работают медленнее.
@@ -55,6 +55,8 @@ func setup(world: WorldState, pathfinder: Pathfinder) -> void:
 	_hungry_factor = Config.get_float("food/hungry_work_factor", _hungry_factor)
 	_depleted_destroy_time = Config.get_float("buildings/depleted_destroy_time", _depleted_destroy_time)
 	_world.building_removed.connect(_on_building_removed)
+	# Захваченное здание: прежние рабочие и жители уходят, новые придут от нового владельца.
+	_world.building_owner_changed.connect(func(b: Building, _old: int) -> void: _on_building_removed(b))
 
 
 func get_workers() -> Array[Worker]:
@@ -463,7 +465,7 @@ func _arrive(w: Worker) -> void:
 			else:
 				_go_idle(w, 0.0)
 		Worker.Step.TO_DUMP:
-			_drop_cargo(w)  # полигон сжигает мусор
+			_drop_cargo(w)  # мусоросжигатель сжигает мусор
 			_go_idle(w, 0.0)
 		_:
 			_go_idle(w, 0.0)

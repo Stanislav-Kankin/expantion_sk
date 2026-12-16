@@ -27,6 +27,8 @@ var _units: UnitSystem = UnitSystem.new()
 var _selection: SelectionController = SelectionController.new()
 var _units_view: UnitsView = UnitsView.new()
 var _box_view: SelectionBoxView = SelectionBoxView.new()
+var _combat: CombatSystem = CombatSystem.new()
+var _shots_view: ShotsView = ShotsView.new()
 ## Зерно карты этой партии (для справки в сохранении; залежи сохраняются целиком).
 var _seed: int = 0
 var _autosave_interval: float = 300.0
@@ -57,6 +59,9 @@ func _ready() -> void:
 	_power.setup(_world, _economy)
 	_units.setup(_world, _pathfinder, _economy)
 	_selection.setup(_units, _commands)
+	_combat.name = "Combat"
+	add_child(_combat)
+	_combat.setup(_world, _units)
 	_missions.name = "Missions"
 	add_child(_missions)
 	_missions.setup(_world, _population)
@@ -68,6 +73,9 @@ func _ready() -> void:
 	_units_view.name = "Units"
 	$Views.add_child(_units_view)
 	_units_view.setup(_units, _selection, _map.cell_size)
+	_shots_view.name = "Shots"
+	$Views.add_child(_shots_view)
+	_shots_view.setup(_combat, _map.cell_size)
 	_box_view.name = "SelectionBox"
 	$Views.add_child(_box_view)
 	_camera.setup(_map.get_bounds())
@@ -105,9 +113,14 @@ func _start_cell() -> Vector2i:
 	return Vector2i(_map.width / 2, _map.height / 2)
 
 
+func _enemy_center() -> Vector2i:
+	return MapGenerator.pick_enemy_center(_seed, _start_cell(), Config.get_float("enemy/distance", 40.0),
+		_map.width, _map.height)
+
+
 func _generate_map() -> void:
-	MapGenerator.generate_deposits(_world, _seed, _start_cell(),
-		Config.get_float("map/start_clear_radius", 4.0))
+	var clear: Array[Vector2i] = [_start_cell(), _enemy_center()]
+	MapGenerator.generate_deposits(_world, _seed, clear, Config.get_float("map/start_clear_radius", 4.0))
 
 
 ## Стартовая расстановка: запас ресурсов, база игрока в центре карты и дома рядом.
@@ -131,6 +144,25 @@ func _setup_start() -> void:
 			break
 		houses[i % houses.size()].residents += 1
 	_camera.position = _map.cell_to_world(center)
+	_setup_enemy()
+
+
+## Вражеская база этапа 5: база, дома, маяк и стрелки-сторожа. Без экономики и ИИ.
+func _setup_enemy() -> void:
+	var owner_id: int = Config.get_int("enemy/owner_id", 1)
+	var center: Vector2i = _enemy_center()
+	var base_def: BuildingDef = GameData.get_building("base")
+	@warning_ignore("integer_division")
+	var base_origin: Vector2i = center - Vector2i((base_def.size.x - 1) / 2, (base_def.size.y - 1) / 2)
+	_world.add_building(owner_id, base_def, base_origin, true)
+	for offset: Array in Config.get_value("enemy/houses", []):
+		_world.add_building(owner_id, GameData.get_building("house"), center + Vector2i(int(offset[0]), int(offset[1])), true)
+	var lh: Array = Config.get_value("enemy/lighthouse", [])
+	if lh.size() == 2:
+		_world.add_building(owner_id, GameData.get_building("lighthouse"), center + Vector2i(int(lh[0]), int(lh[1])), true)
+	var guard: UnitDef = GameData.get_unit(str(Config.get_value("enemy/guard_unit", "rifleman")))
+	for offset: Array in Config.get_value("enemy/guards", []):
+		_units.spawn(owner_id, guard, center + Vector2i(int(offset[0]), int(offset[1])))
 
 
 # --- Сохранение и загрузка ---
@@ -237,7 +269,7 @@ func _on_tapped(screen_pos: Vector2) -> void:
 		_selection.select_one(unit)
 		return
 	if _input.last_input_touch and _selection.has_selection():
-		_order_move(cell)
+		_order_at(screen_pos)
 		return
 	if not _input.last_input_touch:
 		_selection.clear()
@@ -250,7 +282,7 @@ func _on_secondary(screen_pos: Vector2) -> void:
 	if _build.is_active():
 		_build.cancel()
 	elif _selection.has_selection():
-		_order_move(_screen_to_cell(screen_pos))
+		_order_at(screen_pos)
 
 
 func _on_cancel() -> void:
@@ -260,8 +292,9 @@ func _on_cancel() -> void:
 		_selection.clear()
 
 
-func _order_move(cell: Vector2i) -> void:
-	var reason: String = _selection.order_move(cell)
+## Приказ выделенным в точку экрана: враг под ней — атаковать, иначе — идти.
+func _order_at(screen_pos: Vector2) -> void:
+	var reason: String = _selection.order_at(_screen_to_cell_pos(screen_pos), _screen_to_cell(screen_pos), _world)
 	if reason != "":
 		EventBus.message_shown.emit(reason)
 

@@ -12,6 +12,8 @@ signal building_added(building: Building)
 signal building_changed(building: Building)
 ## Стройка закончена, здание работает.
 signal building_completed(building: Building)
+## Здание перешло к другой фракции (захват базы).
+signal building_owner_changed(building: Building, old_owner: int)
 ## Здание убрано с карты (снесено или разрушено). Объект ещё жив — можно прочитать поля.
 signal building_removed(building: Building)
 signal territory_changed
@@ -281,6 +283,46 @@ func _claim_territory(owner_id: int, center: Vector2, radius: float) -> bool:
 				_territory[cell] = owner_id
 				changed = true
 	return changed
+
+
+## Враги ли две фракции. Союзы — на этапе 7, пока все против всех.
+func is_enemy(a: int, b: int) -> bool:
+	return a != b and a != NO_OWNER and b != NO_OWNER
+
+
+## Урон зданию. База (capturable) не опускается ниже 1 HP; остальные при 0 разрушаются.
+## Возвращает true, если здание разрушено.
+func damage_building(b: Building, amount: int) -> bool:
+	if not has_building(b):
+		return false
+	if b.def.capturable:
+		b.hp = maxi(1, b.hp - amount)
+		building_changed.emit(b)
+		return false
+	b.hp -= amount
+	if b.hp <= 0:
+		remove_building(b)
+		return true
+	building_changed.emit(b)
+	return false
+
+
+## Передать здания другой фракции (захват). Территория пересчитывается один раз в конце.
+func transfer_buildings(list: Array[Building], new_owner: int) -> void:
+	for b: Building in list:
+		var old_owner: int = b.owner_id
+		if old_owner == new_owner:
+			continue
+		if _storages.has(old_owner):
+			_storages[old_owner].erase(b)
+		b.owner_id = new_owner
+		if b.constructed and b.def.is_storage:
+			if not _storages.has(new_owner):
+				_storages[new_owner] = []
+			_storages[new_owner].append(b)
+		building_owner_changed.emit(b, old_owner)
+		building_changed.emit(b)
+	_rebuild_territory()
 
 
 ## Убрать здание: освободить клетки, снять со складов и строек, пересчитать территорию.

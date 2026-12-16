@@ -49,6 +49,12 @@ var hp: int = 100
 var trains: Array[String] = []
 ## Сколько солдат добавляет к лимиту армии (казарма — 8).
 var army_capacity: int = 0
+## Стрельба (маяк, башня): урон за выстрел, дальность в клетках от центра, секунд между выстрелами.
+var attack_damage: int = 0
+var attack_range: float = 0.0
+var attack_cooldown: float = 1.0
+## База: HP не падает ниже 1, вместо разрушения — захват пехотой.
+var capturable: bool = false
 ## Можно ли снести командой игрока (база — нельзя).
 var demolishable: bool = true
 ## Уровни (база): по элементу на уровень, начиная с 1-го: {hp, cost, time}.
@@ -129,6 +135,11 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	for unit_id: Variant in d.get("trains", []):
 		def.trains.append(str(unit_id))
 	def.army_capacity = int(d.get("army_capacity", 0))
+	var attack: Dictionary = d.get("attack", {})
+	def.attack_damage = int(attack.get("damage", 0))
+	def.attack_range = float(attack.get("range", 0))
+	def.attack_cooldown = float(attack.get("cooldown", 1.0))
+	def.capturable = bool(d.get("capturable", false))
 	for lvl: Dictionary in d.get("levels", []):
 		def.levels.append(lvl)
 	var req: Dictionary = d.get("requires_nearby", {})

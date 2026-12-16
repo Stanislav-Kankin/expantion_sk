@@ -13,7 +13,7 @@ enum Step { NONE, TO_SITE, TO_DEPOSIT, TO_STORAGE, TO_HOME, TO_HOUSE, TO_DUMP }
 var id: int = 0
 var owner_id: int = 0
 var kind: Kind = Kind.CARRIER
-## Место работы: база у носильщика, лесоруб у добытчика.
+## Место работы: база у носильщика, лесопилка у добытчика.
 var home: Building = null
 ## Дом, где живёт (жители — это рабочие из домов).
 var house: Building = null

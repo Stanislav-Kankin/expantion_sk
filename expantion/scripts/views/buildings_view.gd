@@ -44,7 +44,14 @@ func _draw() -> void:
 			draw_rect(bar, Color(0, 0, 0, 0.6))
 			var t: float = b.upgrade_elapsed / maxf(b.def.get_level_time(b.level + 1), 0.001)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * t, bar.size.y)), BUILD_COLOR)
-		if b.constructed and not b.get_problems().is_empty():
+		# Полоска HP сверху — только у повреждённых.
+		var max_hp: int = b.def.get_level_hp(b.level)
+		if b.constructed and b.hp < max_hp and max_hp > 0:
+			var hp_bar: Rect2 = Rect2(rect.position.x, rect.position.y - BAR_HEIGHT - 1.0, rect.size.x, BAR_HEIGHT)
+			draw_rect(hp_bar, Color(0.15, 0.05, 0.05, 0.85))
+			draw_rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * b.hp / float(max_hp), hp_bar.size.y)), Color(0.3, 0.9, 0.3))
+		# «!» — проблемы только у своих зданий (у чужих их не видно).
+		if b.constructed and b.owner_id == WorldState.PLAYER_ID and not b.get_problems().is_empty():
 			draw_string(font, rect.position + Vector2(rect.size.x - 6, 12), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WARNING_COLOR)
 
 

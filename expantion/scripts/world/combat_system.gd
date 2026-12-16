@@ -1,0 +1,245 @@
+class_name CombatSystem
+extends Node
+## Бой: юниты, маяки и башни стреляют по врагам в радиусе; разрушение зданий; захват баз.
+##
+## Цели ищутся не каждый кадр, а раз в tick игровых секунд (0,25 с). Чтобы не перебирать всех
+## юнитов для каждого стрелка, юниты раскладываются по «корзинам» — квадратам 8×8 клеток,
+## и ищутся только в соседних корзинах.
+##
+## Правила (GDD): базу можно сбить только до 1 HP; при 1 HP и нашем пехотинце рядом
+## база и здания в её зоне переходят к нам. Мирных рабочих солдаты не трогают.
+
+## Выстрел — для отрисовки (координаты в клетках, как Unit.pos).
+signal shot_fired(from: Vector2, to: Vector2)
+
+const BUCKET_SIZE: int = 8
+
+var _world: WorldState
+var _units: UnitSystem
+var _tick: float = 0.25
+var _capture_radius: float = 2.0
+var _elapsed: float = 0.0
+## Корзина (клетка / 8) -> юниты в ней. Пересобирается каждый тик.
+var _buckets: Dictionary[Vector2i, Array] = {}
+## Готовые здания, которые стреляют.
+var _shooters: Array[Building] = []
+
+
+func setup(world: WorldState, units: UnitSystem) -> void:
+	_world = world
+	_units = units
+	_tick = Config.get_float("combat/tick", _tick)
+	_capture_radius = Config.get_float("combat/capture_radius", _capture_radius)
+	_world.building_completed.connect(func(b: Building) -> void:
+		if b.def.attack_damage > 0:
+			_shooters.append(b))
+	_world.building_removed.connect(func(b: Building) -> void: _shooters.erase(b))
+
+
+func _process(delta: float) -> void:
+	var dt: float = GameTime.scaled(delta)
+	if dt <= 0.0:
+		return
+	_elapsed += dt
+	if _elapsed < _tick:
+		return
+	var elapsed: float = _elapsed
+	_elapsed = 0.0
+	_rebuild_buckets()
+	for u: Unit in _units.get_units().duplicate():
+		if not u.dead:
+			_unit_act(u, elapsed)
+	for b: Building in _shooters.duplicate():
+		if _world.has_building(b):
+			_building_act(b, elapsed)
+	_check_captures()
+
+
+func _rebuild_buckets() -> void:
+	_buckets.clear()
+	for u: Unit in _units.get_units():
+		var key: Vector2i = Vector2i(floori(u.pos.x / BUCKET_SIZE), floori(u.pos.y / BUCKET_SIZE))
+		if not _buckets.has(key):
+			_buckets[key] = []
+		_buckets[key].append(u)
+
+
+## Ближайший вражеский для owner_id юнит в радиусе от точки (живой).
+func _nearest_enemy_unit(owner_id: int, from: Vector2, radius: float) -> Unit:
+	var best: Unit = null
+	var best_d: float = radius * radius
+	var r: int = ceili(radius / BUCKET_SIZE)
+	var center: Vector2i = Vector2i(floori(from.x / BUCKET_SIZE), floori(from.y / BUCKET_SIZE))
+	for by: int in range(center.y - r, center.y + r + 1):
+		for bx: int in range(center.x - r, center.x + r + 1):
+			for u: Unit in _buckets.get(Vector2i(bx, by), []):
+				if u.dead or not _world.is_enemy(owner_id, u.owner_id):
+					continue
+				var d: float = u.pos.distance_squared_to(from)
+				if d <= best_d:
+					best_d = d
+					best = u
+	return best
+
+
+## Вражеское здание в радиусе (расстояние — до его ближайшей клетки).
+## Сначала стреляющие (маяк, башня), потом остальные, база — последней; среди равных — ближайшее.
+func _nearest_enemy_building(owner_id: int, from: Vector2, radius: float) -> Building:
+	var best: Building = null
+	var best_d: float = INF
+	var best_rank: int = 3
+	var r2: float = radius * radius
+	var r: int = ceili(radius)
+	var c: Vector2i = Vector2i(roundi(from.x), roundi(from.y))
+	for y: int in range(c.y - r, c.y + r + 1):
+		for x: int in range(c.x - r, c.x + r + 1):
+			var b: Building = _world.get_building_at(Vector2i(x, y))
+			if b == null or b == best or not _world.is_enemy(owner_id, b.owner_id):
+				continue
+			var d: float = from.distance_squared_to(Vector2(x, y))
+			if d > r2:
+				continue
+			var rank: int = 0 if b.def.attack_damage > 0 else (2 if b.def.capturable else 1)
+			if rank < best_rank or (rank == best_rank and d < best_d):
+				best_rank = rank
+				best_d = d
+				best = b
+	return best
+
+
+## Расстояние от точки до здания (до ближайшей его клетки).
+func _distance_to_building(from: Vector2, b: Building) -> float:
+	return from.distance_to(Vector2(b.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y)))))
+
+
+# --- Юниты ---
+
+func _unit_act(u: Unit, elapsed: float) -> void:
+	u.cooldown_left = maxf(0.0, u.cooldown_left - elapsed)
+	var reach: float = u.def.attack_range
+	# Приказ «атаковать»: цель погибла, разрушена или перестала быть врагом — приказ снят.
+	if u.target_unit != null and (u.target_unit.dead or not _world.is_enemy(u.owner_id, u.target_unit.owner_id)):
+		u.target_unit = null
+	if u.target_building != null and (not _world.has_building(u.target_building) \
+			or not _world.is_enemy(u.owner_id, u.target_building.owner_id)):
+		u.target_building = null
+
+	if u.target_unit != null:
+		if u.pos.distance_to(u.target_unit.pos) <= reach:
+			_units.stop(u)
+			_fire_at_unit(u.pos, u.owner_id, u.def.damage, u.target_unit, u)
+		elif not u.moving or u.goal_cell.distance_to(u.target_unit.get_cell()) > 1.5:
+			_units.chase(u, u.target_unit.get_cell(), false)  # цель ушла — догоняем
+		return
+	if u.target_building != null:
+		var tb: Building = u.target_building
+		var dist: float = _distance_to_building(u.pos, tb)
+		# Вражеские солдаты рядом опаснее здания — сначала отвечаем им.
+		var threat: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach)
+		if threat != null:
+			_fire_at_unit(u.pos, u.owner_id, u.def.damage, threat, u)
+			return
+		# База уже на 1 HP — пехотинец подходит вплотную, чтобы захватить.
+		if tb.def.capturable and tb.hp <= 1 and u.def.infantry:
+			if dist > _capture_radius and not u.moving:
+				_units.chase(u, tb.get_nearest_cell(u.get_cell()), true)
+			return
+		if dist <= reach:
+			_units.stop(u)
+			_fire_at_building(u.pos, u.def.damage, tb, u)
+		elif not u.moving:
+			_units.chase(u, tb.get_nearest_cell(u.get_cell()), true)
+		return
+
+	# Без приказа: стреляем по ближайшему врагу в радиусе — сначала по юнитам, потом по зданиям.
+	if u.cooldown_left > 0.0:
+		return
+	var enemy: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach)
+	if enemy != null:
+		_fire_at_unit(u.pos, u.owner_id, u.def.damage, enemy, u)
+		return
+	var b: Building = _nearest_enemy_building(u.owner_id, u.pos, reach)
+	if b != null:
+		_fire_at_building(u.pos, u.def.damage, b, u)
+
+
+# --- Маяки и башни ---
+
+## Здание стреляет только по юнитам. Башне нужна энергия, маяку — нет (needs_power в данных).
+func _building_act(b: Building, elapsed: float) -> void:
+	b.cooldown_left = maxf(0.0, b.cooldown_left - elapsed)
+	if b.cooldown_left > 0.0 or not b.constructed or (b.def.needs_power and not b.powered):
+		return
+	var from: Vector2 = b.get_center()
+	var enemy: Unit = _nearest_enemy_unit(b.owner_id, from, b.def.attack_range)
+	if enemy == null:
+		return
+	b.cooldown_left = b.def.attack_cooldown
+	shot_fired.emit(from, enemy.pos)
+	_hit_unit(enemy, b.def.attack_damage)
+
+
+# --- Выстрелы ---
+
+func _fire_at_unit(from: Vector2, _owner_id: int, damage: int, target: Unit, shooter: Unit) -> void:
+	if shooter.cooldown_left > 0.0:
+		return
+	shooter.cooldown_left = shooter.def.cooldown
+	shot_fired.emit(from, target.pos)
+	_hit_unit(target, damage)
+
+
+func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Unit) -> void:
+	if shooter.cooldown_left > 0.0:
+		return
+	shooter.cooldown_left = shooter.def.cooldown
+	shot_fired.emit(from, Vector2(target.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y)))))
+	var name_text: String = target.def.display_name
+	var owner_id: int = target.owner_id
+	if _world.damage_building(target, damage) and owner_id == WorldState.PLAYER_ID:
+		EventBus.message_shown.emit("Разрушено: %s" % name_text)
+
+
+func _hit_unit(target: Unit, damage: int) -> void:
+	target.hp -= damage
+	if target.hp <= 0:
+		_units.remove_unit(target)
+
+
+# --- Захват баз ---
+
+## База с 1 HP и вражеский пехотинец рядом — база и здания в её зоне переходят к нему.
+## Пока рядом стоит пехотинец владельца, захват не идёт (иначе база переходила бы туда-сюда).
+func _check_captures() -> void:
+	for b: Building in _world.get_buildings():
+		if not b.def.capturable or b.hp > 1 or not b.constructed:
+			continue
+		var capturer: int = WorldState.NO_OWNER
+		var defended: bool = false
+		for u: Unit in _units.get_units():
+			if not u.def.infantry or _distance_to_building(u.pos, b) > _capture_radius:
+				continue
+			if u.owner_id == b.owner_id:
+				defended = true
+				break
+			if capturer == WorldState.NO_OWNER and _world.is_enemy(b.owner_id, u.owner_id):
+				capturer = u.owner_id
+		if capturer != WorldState.NO_OWNER and not defended:
+			_capture(b, capturer)
+			return  # список зданий изменился — остальное проверим в следующий тик
+
+
+func _capture(base: Building, new_owner: int) -> void:
+	var old_owner: int = base.owner_id
+	var center: Vector2 = base.get_center()
+	var radius: float = base.def.territory_radius
+	var taken: Array[Building] = [base]
+	for b: Building in _world.get_buildings():
+		if b != base and b.owner_id == old_owner and not b.def.capturable \
+				and b.get_center().distance_to(center) <= radius:
+			taken.append(b)
+	_world.transfer_buildings(taken, new_owner)
+	if new_owner == WorldState.PLAYER_ID:
+		EventBus.message_shown.emit("База захвачена! Зданий перешло: %d" % taken.size())
+	elif old_owner == WorldState.PLAYER_ID:
+		EventBus.message_shown.emit("Враг захватил нашу базу!")
