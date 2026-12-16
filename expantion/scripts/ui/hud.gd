@@ -26,6 +26,7 @@ var _selected_cell: Vector2i = Vector2i.ZERO
 var _has_selection: bool = false
 var _missions: MissionSystem
 var _demolish_button: Button
+var _repair_button: Button
 var _units: UnitSystem
 var _selection: SelectionController
 var _input: InputRouter
@@ -126,6 +127,11 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_demolish_button.visible = false
 	_demolish_button.pressed.connect(_on_demolish_pressed)
 	add_child(_demolish_button)
+	_repair_button = _make_button("", Vector2(260, 68), SMALL_FONT_SIZE)
+	_repair_button.position = Vector2(588, 168)
+	_repair_button.visible = false
+	_repair_button.pressed.connect(_on_repair_pressed)
+	add_child(_repair_button)
 	_world.building_removed.connect(func(_b: Building) -> void:
 		_refresh_info()
 		_refresh_population())
@@ -136,6 +142,7 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_world.get_store(WorldState.PLAYER_ID).changed.connect(func() -> void:
 		_refresh_resources()
 		_refresh_upgrade_button()
+		_refresh_repair_button()
 		_refresh_train_buttons())
 	# Сводка обновляется, когда в мире что-то меняется (доставка, прогресс, выработка).
 	var refresh_info: Callable = func(_arg: Variant) -> void:
@@ -390,6 +397,7 @@ func _refresh_info() -> void:
 		_cell_label.text = _describe_cell(_selected_cell)
 	_refresh_upgrade_button()
 	_refresh_demolish_button()
+	_refresh_repair_button()
 	_refresh_train_buttons()
 
 
@@ -427,6 +435,24 @@ func _refresh_demolish_button() -> void:
 		_demolish_button.text = "Точно снести?\nвернётся: %s" % back
 	else:
 		_demolish_button.text = "Снести\nвернётся: %s" % back
+
+
+## «Ремонт» — у своего повреждённого здания; показывает цену полного ремонта.
+func _refresh_repair_button() -> void:
+	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
+	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed \
+			or b.hp >= b.def.get_level_hp(b.level):
+		_repair_button.visible = false
+		return
+	_repair_button.visible = true
+	_repair_button.text = "Ремонт\n%s" % GameData.format_cost(_commands.get_repair_cost(b))
+	_repair_button.disabled = _commands.check_repair(WorldState.PLAYER_ID, b) != ""
+
+
+func _on_repair_pressed() -> void:
+	var reason: String = _commands.repair_building(WorldState.PLAYER_ID, _world.get_building_at(_selected_cell))
+	if reason != "":
+		_show_toast(reason)
 
 
 func _on_demolish_pressed() -> void:
@@ -479,7 +505,7 @@ func _describe_building(b: Building) -> String:
 		elif b.def.job_slots > 0:
 			parts.append("работает")
 	if b.hp > 0:
-		parts.append("HP %d" % b.hp)
+		parts.append("HP %d/%d" % [b.hp, b.def.get_level_hp(b.level)])
 	if b.def.housing_limit > 0:
 		parts.append("жители %d/%d" % [b.residents, _population.get_house_limit(b)])
 		var block: String = _population.get_growth_block(b)

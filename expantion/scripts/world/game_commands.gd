@@ -142,6 +142,59 @@ func attack(owner_id: int, units: Array[Unit], target_unit: Unit, target_buildin
 	return ""
 
 
+# --- Ремонт ---
+
+## Сколько HP за одну «порцию» ремонта и её цена (из конфига).
+func _repair_step() -> int:
+	return maxi(1, Config.get_int("repair/hp_per_step", 100))
+
+
+func _repair_step_cost() -> Dictionary[String, int]:
+	var cost: Dictionary[String, int] = {}
+	var raw: Dictionary = Config.get_value("repair/cost_per_step", {})
+	for res_id: String in raw:
+		cost[res_id] = int(raw[res_id])
+	return cost
+
+
+## Цена полного ремонта здания (неполная сотня HP — как целая).
+func get_repair_cost(b: Building) -> Dictionary[String, int]:
+	var missing: int = b.def.get_level_hp(b.level) - b.hp
+	var steps: int = ceili(missing / float(_repair_step()))
+	var cost: Dictionary[String, int] = {}
+	var step_cost: Dictionary[String, int] = _repair_step_cost()
+	for res_id: String in step_cost:
+		cost[res_id] = step_cost[res_id] * steps
+	return cost
+
+
+## Можно ли чинить. "" — можно (хотя бы одна порция по карману).
+func check_repair(owner_id: int, b: Building) -> String:
+	if b == null or not _world.has_building(b) or b.owner_id != owner_id or not b.constructed:
+		return "Нельзя починить"
+	if b.hp >= b.def.get_level_hp(b.level):
+		return "Здание целое"
+	var missing: Dictionary[String, int] = _world.get_store(owner_id).get_missing(_repair_step_cost())
+	if not missing.is_empty():
+		return "Не хватает: " + GameData.format_cost(missing)
+	return ""
+
+
+## Ремонт сразу: чинится столько порций по 100 HP, на сколько хватает ресурсов.
+func repair_building(owner_id: int, b: Building) -> String:
+	var reason: String = check_repair(owner_id, b)
+	if reason != "":
+		return reason
+	var store: ResourceStore = _world.get_store(owner_id)
+	var step_cost: Dictionary[String, int] = _repair_step_cost()
+	var max_hp: int = b.def.get_level_hp(b.level)
+	while b.hp < max_hp and store.can_afford(step_cost):
+		store.spend(step_cost)
+		b.hp = mini(max_hp, b.hp + _repair_step())
+	_world.notify_building_changed(b)
+	return ""
+
+
 ## Проверка улучшения здания (база: уровни 1–5). "" — можно.
 func check_upgrade(owner_id: int, b: Building) -> String:
 	if b == null or b.owner_id != owner_id or not b.constructed:
