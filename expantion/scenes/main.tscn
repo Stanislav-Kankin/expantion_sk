@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/map/map.tscn" id="2_map"]
+[ext_resource type="Script" path="res://scripts/debug/time_probe.gd" id="3_probe"]
+[ext_resource type="Script" path="res://scripts/camera/camera_controller.gd" id="4_camera"]
+[ext_resource type="Script" path="res://scripts/input/input_router.gd" id="5_input"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Map" parent="." instance=ExtResource("2_map")]
+
+[node name="TimeProbe" type="Node2D" parent="."]
+script = ExtResource("3_probe")
+
+[node name="Camera" type="Camera2D" parent="."]
+script = ExtResource("4_camera")
+
+[node name="InputRouter" type="Node" parent="."]
+script = ExtResource("5_input")
