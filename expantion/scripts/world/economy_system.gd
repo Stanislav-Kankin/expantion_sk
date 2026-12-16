@@ -318,7 +318,8 @@ func _find_collector_job(w: Worker) -> void:
 	_go_home_if_away(w)
 
 
-## Клетки нужной залежи в круге, отсортированные от ближней к дальней. Свободные от брони.
+## Клетки нужной залежи в круге: сначала свободные (к ним никто не идёт), потом занятые;
+## внутри — от ближней к дальней. В клетке 40–100 единиц, поэтому вдвоём на одной работать можно.
 func _find_deposits_near(center: Vector2, radius: float, dep_id: String) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var r: int = ceili(radius)
@@ -326,11 +327,15 @@ func _find_deposits_near(center: Vector2, radius: float, dep_id: String) -> Arra
 	for y: int in range(floori(center.y) - r, ceili(center.y) + r + 1):
 		for x: int in range(floori(center.x) - r, ceili(center.x) + r + 1):
 			var cell: Vector2i = Vector2i(x, y)
-			if _world.get_deposit_id(cell) != dep_id or _reserved_deposits.has(cell):
+			if _world.get_deposit_id(cell) != dep_id:
 				continue
 			if Vector2(cell).distance_squared_to(center) <= r2:
 				result.append(cell)
 	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var ra: bool = _reserved_deposits.has(a)
+		var rb: bool = _reserved_deposits.has(b)
+		if ra != rb:
+			return rb  # свободная раньше занятой
 		return Vector2(a).distance_squared_to(center) < Vector2(b).distance_squared_to(center))
 	return result
 

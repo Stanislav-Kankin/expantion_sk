@@ -246,6 +246,61 @@
 			},
 			"trains": ["rifleman"],
 			"army_capacity": 8
+		},
+		"iron_mine": {
+			"_note": "Решение автора: 2×2, до 4 рабочих, 8 с на единицу, радиус 6",
+			"_todo": "TODO: баланс — цена, время стройки и HP черновые",
+			"name": "Рудник",
+			"letter": "Р",
+			"size": [2, 2],
+			"territory_radius": 0,
+			"cost": {
+				"wood": 6,
+				"stone": 4
+			},
+			"buildable": true,
+			"color": "#9c6a52",
+			"build_time": 8,
+			"hp": 200,
+			"extracts": "iron",
+			"work_radius": 6,
+			"work_time": 8,
+			"requires_nearby": {
+				"deposit": "iron",
+				"radius": 2
+			},
+			"jobs": {
+				"category": "extraction",
+				"slots": 4
+			}
+		},
+		"prospectors": {
+			"_note": "Решение автора: 1×1, 2 рабочих, 15 с на единицу золота",
+			"_todo": "TODO: баланс — цена, время стройки, HP и радиус черновые",
+			"name": "Старатели",
+			"letter": "З",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {
+				"wood": 5,
+				"stone": 2,
+				"iron": 2
+			},
+			"buildable": true,
+			"color": "#e0c050",
+			"build_time": 8,
+			"hp": 100,
+			"extracts": "gold",
+			"work_radius": 6,
+			"work_time": 15,
+			"requires_nearby": {
+				"deposit": "gold",
+				"radius": 2
+			},
+			"jobs": {
+				"category": "extraction",
+				"slots": 2
+			}
 		}
 	},
 	"_note_sizes": "Размеры и рабочие места заданы автором. Неквадратные здания можно поворачивать на 90°."

@@ -121,9 +121,15 @@ func _setup_start() -> void:
 	@warning_ignore("integer_division")
 	var base_origin: Vector2i = center - Vector2i((base_def.size.x - 1) / 2, (base_def.size.y - 1) / 2)
 	_world.add_building(WorldState.PLAYER_ID, base_def, base_origin, true)
+	var houses: Array[Building] = []
 	for offset: Array in Config.get_value("population/start_houses", []):
 		var cell: Vector2i = center + Vector2i(int(offset[0]), int(offset[1]))
-		_world.add_building(WorldState.PLAYER_ID, GameData.get_building("house"), cell, true)
+		houses.append(_world.add_building(WorldState.PLAYER_ID, GameData.get_building("house"), cell, true))
+	# Дополнительные стартовые жители — по одному в дома по кругу.
+	for i: int in Config.get_int("population/start_extra_residents", 0):
+		if houses.is_empty():
+			break
+		houses[i % houses.size()].residents += 1
 	_camera.position = _map.cell_to_world(center)
 
 
