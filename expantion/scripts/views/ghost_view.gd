@@ -6,6 +6,7 @@ extends Node2D
 const OK_COLOR: Color = Color(0.3, 1.0, 0.4, 0.55)
 const BAD_COLOR: Color = Color(1.0, 0.25, 0.25, 0.55)
 const WORK_RADIUS_COLOR: Color = Color(1.0, 0.9, 0.3, 0.9)
+const POWER_RADIUS_COLOR: Color = Color(0.4, 0.8, 1.0, 0.9)
 
 var _build: BuildController
 var _cell_size: float = 32.0
@@ -28,5 +29,7 @@ func _draw() -> void:
 	var center: Vector2 = (Building.footprint_center(def, _build.ghost_cell) + Vector2(0.5, 0.5)) * _cell_size
 	if def.territory_radius > 0.0:
 		draw_arc(center, def.territory_radius * _cell_size, 0.0, TAU, 96, Color(color, 0.9), 2.0)
+	if def.power_radius > 0.0:
+		draw_arc(center, def.power_radius * _cell_size, 0.0, TAU, 128, POWER_RADIUS_COLOR, 2.0)
 	if def.work_radius > 0.0:
 		draw_arc(center, def.work_radius * _cell_size, 0.0, TAU, 96, WORK_RADIUS_COLOR, 2.0)

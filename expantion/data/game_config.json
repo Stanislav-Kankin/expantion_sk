@@ -21,13 +21,26 @@
 	},
 	"start": {
 		"_todo": "TODO: баланс — стартовый запас временный",
-		"resources": {"wood": 30, "stone": 20, "iron": 10}
+		"resources": {"wood": 30, "stone": 20, "iron": 10, "food": 20}
 	},
 	"population": {
 		"_note": "Из GDD: +1 житель в минуту",
 		"growth_interval": 60.0,
+		"_note_limit": "Из GDD: каждый уровень главной базы +2 к лимиту жителей всех домов",
+		"limit_per_base_level": 2,
 		"_todo": "TODO: баланс — дома при старте: смещения от базы в клетках (должны быть в свободном пятачке start_clear_radius)",
 		"start_houses": [[-2, 2], [2, 2]]
+	},
+	"food": {
+		"_todo": "TODO: баланс — житель съедает 1 пищу за eat_interval секунд",
+		"eat_interval": 60.0,
+		"_note": "GDD-решение: при голоде работают вдвое медленнее",
+		"hungry_work_factor": 0.5
+	},
+	"garbage": {
+		"_todo": "TODO: баланс — житель даёт 1 мусор за per_resident_interval секунд; сколько уносит мусорщик",
+		"per_resident_interval": 45.0,
+		"collector_carry": 5
 	},
 	"workers": {
 		"_todo": "TODO: баланс — скорость ходьбы (клеток в игровую секунду) и груз за ходку",

@@ -7,6 +7,8 @@ extends Node2D
 @onready var _build: BuildController = $BuildController
 @onready var _economy: EconomySystem = $Economy
 @onready var _population: PopulationSystem = $Population
+@onready var _power: PowerSystem = $Power
+@onready var _power_view: PowerView = $Views/PowerZones
 @onready var _map: GameMap = $Map
 @onready var _territory_view: TerritoryView = $Views/Territory
 @onready var _buildings_view: BuildingsView = $Views/Buildings
@@ -30,9 +32,11 @@ func _ready() -> void:
 	_build.setup(_commands, _world)
 	_economy.setup(_world, _pathfinder)
 	_population.setup(_world, _economy)
+	_power.setup(_world, _economy)
 	_territory_view.setup(_world, _map.cell_size)
 	_buildings_view.setup(_world, _map.cell_size)
 	_ghost_view.setup(_build, _map.cell_size)
+	_power_view.setup(_power, _build, _map.cell_size)
 	_workers_view.setup(_economy, _map.cell_size)
 	_camera.setup(_map.get_bounds())
 	_hud.setup(_world, _build, _commands, _economy, _population)

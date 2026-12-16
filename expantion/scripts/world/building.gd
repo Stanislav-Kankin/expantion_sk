@@ -19,8 +19,35 @@ var build_elapsed: float = 0.0
 ## Жилой дом: сколько жителей и сколько секунд копится рост следующего.
 var residents: int = 0
 var growth_elapsed: float = 0.0
-## Почему здание простаивает ("" — всё в порядке). Ставит экономика, показывает интерфейс.
+## Мусор в доме (копится от жителей, вывозят мусорщики).
+var garbage: float = 0.0
+## Есть ли питание от энергостанции. Считает PowerSystem; для зданий без needs_power не важно.
+var powered: bool = false
+## Сколько жителей назначено на рабочие места здания. Считает PopulationSystem.
+var worker_count: int = 0
+## Уровень (база: 1–5), HP и улучшение в процессе.
+var level: int = 1
+var hp: int = 0
+var upgrading: bool = false
+var upgrade_elapsed: float = 0.0
+## Особая причина простоя от экономики («рядом нет: лес»). "" — нет.
 var status: String = ""
+
+
+## Проблемы готового здания — для «!» на карте и сводки. Пусто — всё работает.
+func get_problems() -> PackedStringArray:
+	var problems: PackedStringArray = []
+	if not constructed:
+		return problems
+	if def.job_slots > 0 and worker_count == 0:
+		problems.append("нет рабочих")
+	if def.needs_power and not powered:
+		problems.append("нет энергии")
+	if def.garbage_capacity > 0 and garbage >= def.garbage_capacity:
+		problems.append("мусор переполнен")
+	if status != "":
+		problems.append(status)
+	return problems
 
 
 ## Все клетки, которые занимает здание.

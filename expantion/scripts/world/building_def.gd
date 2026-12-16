@@ -31,6 +31,45 @@ var work_time: float = 0.0
 ## Лесоруб — только у леса, каменоломня — у камня; позже рыбак — у воды.
 var required_deposit: String = ""
 var required_radius: float = 0.0
+## Энергия: нужна ли зданию (по GDD-решению — всем, кроме базы и станции) и радиус питания станции.
+var needs_power: bool = true
+var power_radius: float = 0.0
+## Производство без залежи (ферма): какой ресурс, сколько за цикл, секунд на цикл.
+var produces: String = ""
+var produce_amount: int = 0
+var produce_time: float = 0.0
+## Дом: сколько мусора вмещает. Полигон: здание-свалка, куда мусорщики несут мусор.
+var garbage_capacity: int = 0
+var is_landfill: bool = false
+## Уровни (база): по элементу на уровень, начиная с 1-го: {hp, cost, time}.
+var levels: Array[Dictionary] = []
+
+
+func get_max_level() -> int:
+	return maxi(levels.size(), 1)
+
+
+func get_level_hp(level: int) -> int:
+	if levels.is_empty():
+		return 0
+	return int(levels[clampi(level, 1, levels.size()) - 1].get("hp", 0))
+
+
+## Цена улучшения до уровня level ({} если такого уровня нет).
+func get_level_cost(level: int) -> Dictionary[String, int]:
+	var cost: Dictionary[String, int] = {}
+	if level < 2 or level > levels.size():
+		return cost
+	var raw: Dictionary = levels[level - 1].get("cost", {})
+	for res_id: String in raw:
+		cost[res_id] = int(raw[res_id])
+	return cost
+
+
+func get_level_time(level: int) -> float:
+	if level < 2 or level > levels.size():
+		return 0.0
+	return float(levels[level - 1].get("time", 0))
 
 
 static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
@@ -57,6 +96,16 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.housing_limit = int(housing.get("limit", 0))
 	def.work_radius = float(d.get("work_radius", 0))
 	def.work_time = float(d.get("work_time", 0))
+	def.needs_power = bool(d.get("needs_power", true))
+	def.power_radius = float(d.get("power_radius", 0))
+	var prod: Dictionary = d.get("produces", {})
+	def.produces = str(prod.get("resource", ""))
+	def.produce_amount = int(prod.get("amount", 0))
+	def.produce_time = float(prod.get("time", 0))
+	def.garbage_capacity = int(d.get("garbage_capacity", 0))
+	def.is_landfill = bool(d.get("is_landfill", false))
+	for lvl: Dictionary in d.get("levels", []):
+		def.levels.append(lvl)
 	var req: Dictionary = d.get("requires_nearby", {})
 	def.required_deposit = str(req.get("deposit", ""))
 	def.required_radius = float(req.get("radius", 0))

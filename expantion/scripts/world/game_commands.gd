@@ -38,3 +38,27 @@ func set_job_priorities(owner_id: int, order: Array[String]) -> String:
 		return "Неверный список приоритетов"
 	_world.set_job_priorities(owner_id, order)
 	return ""
+
+
+## Проверка улучшения здания (база: уровни 1–5). "" — можно.
+func check_upgrade(owner_id: int, b: Building) -> String:
+	if b == null or b.owner_id != owner_id or not b.constructed:
+		return "Нельзя улучшить"
+	if b.level >= b.def.get_max_level():
+		return "Максимальный уровень"
+	if b.upgrading:
+		return "Уже улучшается"
+	var missing: Dictionary[String, int] = _world.get_store(owner_id).get_missing(b.def.get_level_cost(b.level + 1))
+	if not missing.is_empty():
+		return "Не хватает: " + GameData.format_cost(missing)
+	return ""
+
+
+## Улучшение: ресурсы списываются сразу (они уже лежат на складе в базе), дальше идёт таймер.
+func upgrade_building(owner_id: int, b: Building) -> String:
+	var reason: String = check_upgrade(owner_id, b)
+	if reason != "":
+		return reason
+	_world.get_store(owner_id).spend(b.def.get_level_cost(b.level + 1))
+	_world.start_upgrade(b)
+	return ""

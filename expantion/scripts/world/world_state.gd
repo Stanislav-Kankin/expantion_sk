@@ -13,6 +13,10 @@ signal building_changed(building: Building)
 ## Стройка закончена, здание работает.
 signal building_completed(building: Building)
 signal territory_changed
+## Фракция начала или перестала голодать.
+signal hunger_changed(owner_id: int)
+## Здание получило новый уровень.
+signal building_upgraded(building: Building)
 ## Игрок (или ИИ) поменял порядок приоритетов работ.
 signal priorities_changed(owner_id: int)
 ## Запас в клетке изменился (или клетка выработана — тогда deposit_id пустой).
@@ -35,6 +39,10 @@ var _occupied: Dictionary[Vector2i, int] = {}
 ## TODO: спорные клетки двух фракций — открытый вопрос; пока клетка остаётся за тем, кто занял первым.
 var _territory: Dictionary[Vector2i, int] = {}
 var _stores: Dictionary[int, ResourceStore] = {}
+## Голодает ли фракция (на складе нет пищи).
+var _hungry: Dictionary[int, bool] = {}
+## Здания, которые сейчас улучшаются.
+var _upgrading: Array[Building] = []
 ## Порядок приоритетов работ по фракциям: список id категорий.
 var _job_priorities: Dictionary[int, Array] = {}
 ## Залежи: клетка -> тип (id из deposits.json) и сколько осталось.
@@ -87,6 +95,43 @@ func get_job_priorities(owner_id: int) -> Array[String]:
 func set_job_priorities(owner_id: int, order: Array[String]) -> void:
 	_job_priorities[owner_id] = order.duplicate()
 	priorities_changed.emit(owner_id)
+
+
+func is_hungry(owner_id: int) -> bool:
+	return _hungry.get(owner_id, false)
+
+
+func set_hungry(owner_id: int, value: bool) -> void:
+	if is_hungry(owner_id) != value:
+		_hungry[owner_id] = value
+		hunger_changed.emit(owner_id)
+
+
+## Уровень главной базы фракции (1, если базы нет).
+func get_main_base_level(owner_id: int) -> int:
+	var base: Building = get_storage(owner_id)
+	return base.level if base != null else 1
+
+
+func get_upgrading() -> Array[Building]:
+	return _upgrading
+
+
+## Начать улучшение (ресурсы уже списаны командой).
+func start_upgrade(b: Building) -> void:
+	b.upgrading = true
+	b.upgrade_elapsed = 0.0
+	_upgrading.append(b)
+	building_changed.emit(b)
+
+
+func finish_upgrade(b: Building) -> void:
+	b.upgrading = false
+	b.level += 1
+	b.hp = b.def.get_level_hp(b.level)
+	_upgrading.erase(b)
+	building_upgraded.emit(b)
+	building_changed.emit(b)
 
 
 func notify_building_changed(b: Building) -> void:
@@ -186,6 +231,7 @@ func add_building(owner_id: int, def: BuildingDef, origin: Vector2i, constructed
 	b.def = def
 	b.owner_id = owner_id
 	b.cell = origin
+	b.hp = def.get_level_hp(1)
 	_buildings[b.id] = b
 	for cell: Vector2i in b.get_cells():
 		_occupied[cell] = b.id

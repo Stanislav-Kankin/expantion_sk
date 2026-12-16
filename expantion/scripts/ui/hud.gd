@@ -3,7 +3,8 @@ extends CanvasLayer
 ## Кнопки крупные — под палец. Списки кнопок строятся из данных (скорости, здания, ресурсы).
 
 const BUTTON_SIZE: Vector2 = Vector2(96, 64)
-const BUILD_BUTTON_SIZE: Vector2 = Vector2(190, 72)
+const BUILD_BUTTON_SIZE: Vector2 = Vector2(250, 72)
+const WARNING_COLOR: Color = Color(1.0, 0.35, 0.3)
 const FONT_SIZE: int = 24
 const SMALL_FONT_SIZE: int = 18
 const TOAST_SECONDS: float = 1.8
@@ -26,7 +27,10 @@ var _has_selection: bool = false
 @onready var _speed_box: HBoxContainer = %SpeedButtons
 @onready var _cell_label: Label = %CellLabel
 @onready var _resource_bar: HBoxContainer = %ResourceBar
-@onready var _build_menu: HBoxContainer = %BuildMenu
+@onready var _build_menu: GridContainer = %BuildMenu
+@onready var _build_button: Button = %BuildButton
+@onready var _build_panel: PanelContainer = %BuildPanel
+@onready var _upgrade_button: Button = %UpgradeButton
 @onready var _confirm_button: Button = %ConfirmButton
 @onready var _cancel_button: Button = %CancelButton
 @onready var _toast: Label = %Toast
@@ -82,9 +86,14 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 		_build_menu.add_child(button)
 		_build_buttons[def.id] = button
 
+	_build_button.toggled.connect(func(on: bool) -> void: _build_panel.visible = on)
+	_upgrade_button.pressed.connect(_on_upgrade_pressed)
+	_world.hunger_changed.connect(func(_owner_id: int) -> void: _refresh_resources())
 	_confirm_button.pressed.connect(_build.confirm)
 	_cancel_button.pressed.connect(_build.cancel)
-	_world.get_store(WorldState.PLAYER_ID).changed.connect(_refresh_resources)
+	_world.get_store(WorldState.PLAYER_ID).changed.connect(func() -> void:
+		_refresh_resources()
+		_refresh_upgrade_button())
 	# Сводка обновляется, когда в мире что-то меняется (доставка, прогресс, выработка).
 	var refresh_info: Callable = func(_arg: Variant) -> void:
 		_refresh_info()
@@ -141,6 +150,13 @@ func _refresh_resources() -> void:
 	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
 	for res_id: String in _resource_labels:
 		_resource_labels[res_id].text = "%s: %d" % [GameData.resource_name(res_id), store.get_amount(res_id)]
+	# Голод — пища красным с пометкой.
+	var food: Label = _resource_labels.get("food")
+	if food != null and _world.is_hungry(WorldState.PLAYER_ID):
+		food.text += " (голод!)"
+		food.add_theme_color_override("font_color", WARNING_COLOR)
+	elif food != null:
+		food.remove_theme_color_override("font_color")
 
 
 func _refresh_population() -> void:
@@ -189,6 +205,7 @@ func _on_build_button(def_id: String) -> void:
 		_build.cancel()
 	else:
 		_build.start(def_id)
+		_build_button.button_pressed = false  # закрыть меню, чтобы не мешало ставить
 
 
 func _refresh_build() -> void:
@@ -211,6 +228,27 @@ func _on_cell_tapped(cell: Vector2i) -> void:
 func _refresh_info() -> void:
 	if _has_selection:
 		_cell_label.text = _describe_cell(_selected_cell)
+	_refresh_upgrade_button()
+
+
+## Кнопка «Улучшить» видна, если выбрано своё здание с уровнями ниже максимума.
+func _refresh_upgrade_button() -> void:
+	var b: Building = _world.get_building_at(_selected_cell) if _has_selection else null
+	if b == null or b.owner_id != WorldState.PLAYER_ID or not b.constructed \
+			or b.def.get_max_level() <= 1 or b.level >= b.def.get_max_level():
+		_upgrade_button.visible = false
+		return
+	_upgrade_button.visible = true
+	var next: int = b.level + 1
+	_upgrade_button.text = "Улучшить до ур. %d\n%s" % [next, GameData.format_cost(b.def.get_level_cost(next))]
+	_upgrade_button.disabled = _commands.check_upgrade(WorldState.PLAYER_ID, b) != ""
+
+
+func _on_upgrade_pressed() -> void:
+	var b: Building = _world.get_building_at(_selected_cell)
+	var reason: String = _commands.upgrade_building(WorldState.PLAYER_ID, b)
+	if reason != "":
+		_show_toast(reason)
 
 
 ## Сводка по клетке: здание, стройка, залежь или просто клетка.
@@ -238,15 +276,27 @@ func _describe_building(b: Building) -> String:
 					parts.append("%s %d/%d" % [GameData.resource_name(res_id), b.delivered.get(res_id, 0), b.def.cost[res_id]])
 			return "%s — стройка, привезли: %s" % [name_text, ", ".join(parts)]
 		return "%s — строится: %d%%" % [name_text, roundi(b.get_build_progress() * 100.0)]
-	var parts: PackedStringArray = []
-	if b.status != "":
-		parts.append(b.status)
-	elif b.def.is_storage:
-		parts.append("склад")
-	elif b.def.job_slots > 0:
-		parts.append("работает")
+	if b.def.get_max_level() > 1:
+		name_text += " ур. %d" % b.level
+	var parts: PackedStringArray = b.get_problems()
+	if b.upgrading:
+		parts.append("улучшение: %d%%" % roundi(b.upgrade_elapsed / b.def.get_level_time(b.level + 1) * 100.0))
+	if parts.is_empty():
+		if b.def.is_storage:
+			parts.append("склад")
+		elif b.def.job_slots > 0:
+			parts.append("работает")
+	if b.hp > 0:
+		parts.append("HP %d" % b.hp)
 	if b.def.housing_limit > 0:
 		parts.append("жители %d/%d" % [b.residents, _population.get_house_limit(b)])
+		var block: String = _population.get_growth_block(b)
+		if block != "" and block != "лимит":
+			parts.append("не растёт: " + block)
+	if b.def.garbage_capacity > 0:
+		parts.append("мусор %d/%d" % [floori(b.garbage), b.def.garbage_capacity])
+	if b.def.power_radius > 0.0:
+		parts.append("питает радиус %d" % roundi(b.def.power_radius))
 	if b.def.job_slots > 0:
 		parts.append("%s: рабочих %d/%d" % [GameData.job_category_name(b.def.job_category),
 			_economy.count_workers_at(b), b.def.job_slots])

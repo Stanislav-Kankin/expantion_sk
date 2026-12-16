@@ -1,5 +1,10 @@
 {
 	"_note": "Радиусы территории заданы в GDD. size — клетки [ширина, высота]. buildable=false — нет в меню стройки. build_time — секунды стройки после доставки.",
+	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные",
+	"_note_requires": "requires_nearby — где можно ставить: в радиусе radius от здания должна быть хотя бы одна клетка залежи deposit. TODO: баланс — радиус 2 временный",
+	"_note_jobs": "jobs — рабочие места: категория из job_categories.json и число мест. housing — дом: start жителей сразу (GDD: 2), limit — лимит (GDD: 8).",
+	"_note_power": "needs_power — нужна ли энергия (по умолчанию да; GDD-решение: всем, кроме базы и станции). power_radius — радиус питания станции (GDD: 15).",
+	"_note_levels": "levels — уровни (база 1–5): hp, cost и time улучшения до этого уровня. TODO: баланс — все цифры уровней временные.",
 	"buildings": {
 		"base": {
 			"name": "База",
@@ -14,7 +19,49 @@
 			"jobs": {
 				"category": "construction",
 				"slots": 3
-			}
+			},
+			"needs_power": false,
+			"levels": [
+				{
+					"hp": 1000
+				},
+				{
+					"hp": 1500,
+					"cost": {
+						"wood": 20,
+						"stone": 20
+					},
+					"time": 10
+				},
+				{
+					"hp": 2000,
+					"cost": {
+						"wood": 40,
+						"stone": 40,
+						"iron": 5
+					},
+					"time": 15
+				},
+				{
+					"hp": 2500,
+					"cost": {
+						"wood": 60,
+						"stone": 60,
+						"iron": 15
+					},
+					"time": 20
+				},
+				{
+					"hp": 3000,
+					"cost": {
+						"wood": 80,
+						"stone": 80,
+						"iron": 30,
+						"gold": 10
+					},
+					"time": 30
+				}
+			]
 		},
 		"house": {
 			"name": "Дом",
@@ -31,22 +78,51 @@
 			"housing": {
 				"start": 2,
 				"limit": 8
-			}
+			},
+			"garbage_capacity": 10
 		},
-		"lighthouse": {
-			"_todo": "TODO: баланс — цена маяка временная, в GDD её нет",
-			"name": "Маяк",
-			"letter": "М",
+		"power_station": {
+			"_todo": "TODO: баланс — цена и время стройки временные",
+			"name": "Энергостанция",
+			"letter": "Э",
 			"size": [1, 1],
-			"territory_radius": 7,
+			"territory_radius": 0,
 			"cost": {
 				"wood": 5,
-				"stone": 5,
-				"iron": 2
+				"stone": 5
 			},
 			"buildable": true,
-			"color": "#e8e8e8",
-			"build_time": 5
+			"color": "#f2d13d",
+			"build_time": 5,
+			"needs_power": false,
+			"power_radius": 15,
+			"jobs": {
+				"category": "energy",
+				"slots": 1
+			}
+		},
+		"farm": {
+			"_todo": "TODO: баланс — цена, время стройки и производительность временные",
+			"name": "Ферма",
+			"letter": "Ф",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {
+				"wood": 3,
+				"stone": 1
+			},
+			"buildable": true,
+			"color": "#c8b560",
+			"build_time": 5,
+			"jobs": {
+				"category": "food",
+				"slots": 1
+			},
+			"produces": {
+				"resource": "food",
+				"amount": 1,
+				"time": 8
+			}
 		},
 		"lumberjack": {
 			"_todo": "TODO: баланс — цена, время стройки, радиус и время работы временные",
@@ -95,9 +171,40 @@
 				"category": "extraction",
 				"slots": 1
 			}
+		},
+		"lighthouse": {
+			"_todo": "TODO: баланс — цена маяка временная, в GDD её нет",
+			"name": "Маяк",
+			"letter": "М",
+			"size": [1, 1],
+			"territory_radius": 7,
+			"cost": {
+				"wood": 5,
+				"stone": 5,
+				"iron": 2
+			},
+			"buildable": true,
+			"color": "#e8e8e8",
+			"build_time": 5
+		},
+		"landfill": {
+			"_todo": "TODO: баланс — цена и время стройки временные",
+			"name": "Полигон",
+			"letter": "П",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {
+				"wood": 4,
+				"stone": 4
+			},
+			"buildable": true,
+			"color": "#6e5a4a",
+			"build_time": 5,
+			"is_landfill": true,
+			"jobs": {
+				"category": "garbage",
+				"slots": 2
+			}
 		}
-	},
-	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные",
-	"_note_requires": "requires_nearby — где можно ставить: в радиусе radius от здания должна быть хотя бы одна клетка залежи deposit. TODO: баланс — радиус 2 временный",
-	"_note_jobs": "jobs — рабочие места: категория из job_categories.json и число мест. housing — дом: start жителей сразу (GDD: 2), limit — лимит (GDD: 8)."
+	}
 }

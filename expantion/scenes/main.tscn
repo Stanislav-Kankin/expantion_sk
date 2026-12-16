@@ -14,6 +14,8 @@
 [ext_resource type="Script" path="res://scripts/world/economy_system.gd" id="13_economy"]
 [ext_resource type="Script" path="res://scripts/views/workers_view.gd" id="14_workers"]
 [ext_resource type="Script" path="res://scripts/world/population_system.gd" id="15_population"]
+[ext_resource type="Script" path="res://scripts/world/power_system.gd" id="16_power"]
+[ext_resource type="Script" path="res://scripts/views/power_view.gd" id="17_power_view"]
 
 [node name="Main" type="Node2D" unique_id=1279913466]
 script = ExtResource("1_main")
@@ -33,6 +35,9 @@ script = ExtResource("13_economy")
 [node name="Population" type="Node" parent="."]
 script = ExtResource("15_population")
 
+[node name="Power" type="Node" parent="."]
+script = ExtResource("16_power")
+
 [node name="Map" parent="." unique_id=1224095389 instance=ExtResource("2_map")]
 
 [node name="Views" type="Node2D" parent="." unique_id=1436565105]
@@ -42,6 +47,9 @@ script = ExtResource("8_territory")
 
 [node name="Buildings" type="Node2D" parent="Views" unique_id=1669269395]
 script = ExtResource("9_buildings")
+
+[node name="PowerZones" type="Node2D" parent="Views"]
+script = ExtResource("17_power_view")
 
 [node name="Ghost" type="Node2D" parent="Views" unique_id=282935854]
 script = ExtResource("12_ghost")

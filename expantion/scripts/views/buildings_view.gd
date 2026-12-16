@@ -2,7 +2,7 @@ class_name BuildingsView
 extends Node2D
 ## Рисует здания плейсхолдерами: квадрат цвета здания, рамка цвета владельца, буква.
 ## Стройплощадка — полупрозрачная, с полоской: жёлтая — доставка ресурсов, зелёная — таймер стройки.
-## Красный «!» — здание простаивает (причина видна по тапу).
+## Красный «!» — у здания есть проблемы (нет рабочих, энергии, мусор...), причина видна по тапу.
 
 const INSET: float = 3.0
 const SITE_ALPHA: float = 0.35
@@ -38,7 +38,12 @@ func _draw() -> void:
 		draw_string(font, baseline, b.def.letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color(0.1, 0.1, 0.1, alpha))
 		if not b.constructed:
 			_draw_progress(rect, b)
-		elif b.status != "":
+		elif b.upgrading:
+			var bar: Rect2 = Rect2(rect.position.x, rect.end.y + 1.0, rect.size.x, BAR_HEIGHT)
+			draw_rect(bar, Color(0, 0, 0, 0.6))
+			var t: float = b.upgrade_elapsed / maxf(b.def.get_level_time(b.level + 1), 0.001)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * t, bar.size.y)), BUILD_COLOR)
+		if b.constructed and not b.get_problems().is_empty():
 			draw_string(font, rect.position + Vector2(rect.size.x - 6, 12), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WARNING_COLOR)
 
 

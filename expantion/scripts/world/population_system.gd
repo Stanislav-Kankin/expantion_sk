@@ -1,6 +1,6 @@
 class_name PopulationSystem
 extends Node
-## Жители: рост в домах и распределение по рабочим местам с учётом приоритетов.
+## Жители: рост в домах, еда, мусор и распределение по рабочим местам с учётом приоритетов.
 ##
 ## Житель либо сидит дома (свободен), либо работает — тогда он Worker в EconomySystem.
 ## Раз в секунду игрового времени свободные жители занимают пустые места, начиная с самой
@@ -14,6 +14,11 @@ const ASSIGN_INTERVAL: float = 1.0
 var _world: WorldState
 var _economy: EconomySystem
 var _growth_interval: float = 60.0
+var _limit_per_base_level: int = 2
+var _eat_interval: float = 60.0
+var _garbage_interval: float = 45.0
+## Сколько пищи фракция «должна» съесть (копится дробно, списывается целыми).
+var _food_debt: Dictionary[int, float] = {}
 var _assign_timer: float = 0.0
 var _houses: Array[Building] = []
 
@@ -22,13 +27,17 @@ func setup(world: WorldState, economy: EconomySystem) -> void:
 	_world = world
 	_economy = economy
 	_growth_interval = Config.get_float("population/growth_interval", _growth_interval)
+	_limit_per_base_level = Config.get_int("population/limit_per_base_level", _limit_per_base_level)
+	_eat_interval = Config.get_float("food/eat_interval", _eat_interval)
+	_garbage_interval = Config.get_float("garbage/per_resident_interval", _garbage_interval)
+	_world.building_upgraded.connect(func(_b: Building) -> void: changed.emit())
 	_world.building_completed.connect(_on_building_completed)
 	_world.priorities_changed.connect(func(_owner_id: int) -> void: _assign_timer = 0.0)
 
 
-## Лимит жителей дома. На шаге 3.5 сюда добавится бонус уровня базы.
+## Лимит жителей дома: базовый + 2 за каждый уровень главной базы выше первого (GDD).
 func get_house_limit(house: Building) -> int:
-	return house.def.housing_limit
+	return house.def.housing_limit + (_world.get_main_base_level(house.owner_id) - 1) * _limit_per_base_level
 
 
 ## Сводка по фракции: всего жителей, общий лимит, сколько без работы.
@@ -60,6 +69,8 @@ func _process(delta: float) -> void:
 	var dt: float = GameTime.scaled(delta)
 	if dt <= 0.0:
 		return
+	_eat(dt)
+	_make_garbage(dt)
 	_grow(dt)
 	_assign_timer -= dt
 	if _assign_timer <= 0.0:
@@ -67,10 +78,54 @@ func _process(delta: float) -> void:
 		_assign_jobs()
 
 
-## GDD: +1 житель каждую минуту до лимита. Условия (еда, энергия, мусор) добавятся в 3.2–3.4.
+## Каждый житель съедает 1 пищу за eat_interval секунд со склада. Нет пищи — голод.
+func _eat(dt: float) -> void:
+	var residents: Dictionary[int, int] = {}
+	for h: Building in _houses:
+		residents[h.owner_id] = residents.get(h.owner_id, 0) + h.residents
+	for owner_id: int in residents:
+		var debt: float = _food_debt.get(owner_id, 0.0) + residents[owner_id] * dt / _eat_interval
+		var store: ResourceStore = _world.get_store(owner_id)
+		var whole: int = floori(debt)
+		if whole > 0:
+			var eaten: int = mini(whole, store.get_amount("food"))
+			if eaten > 0:
+				var cost: Dictionary[String, int] = {"food": eaten}
+				store.spend(cost)
+			debt -= whole  # недоеденное не копим: голод отражается флагом, а не долгом
+			_world.set_hungry(owner_id, eaten < whole)
+		_food_debt[owner_id] = debt
+
+
+## Каждый житель даёт 1 мусор за per_resident_interval секунд, до вместимости дома.
+func _make_garbage(dt: float) -> void:
+	for h: Building in _houses:
+		var cap: float = h.def.garbage_capacity
+		if cap <= 0.0 or h.garbage >= cap:
+			continue
+		var before: int = floori(h.garbage)
+		h.garbage = minf(cap, h.garbage + h.residents * dt / _garbage_interval)
+		if floori(h.garbage) != before:
+			_world.notify_building_changed(h)
+
+
+## Почему дом сейчас не растёт ("" — растёт).
+func get_growth_block(h: Building) -> String:
+	if h.residents >= get_house_limit(h):
+		return "лимит"
+	if h.def.needs_power and not h.powered:
+		return "нет энергии"
+	if _world.is_hungry(h.owner_id):
+		return "голод"
+	if h.def.garbage_capacity > 0 and h.garbage >= h.def.garbage_capacity:
+		return "мусор переполнен"
+	return ""
+
+
+## GDD: +1 житель каждую минуту до лимита. Мягкие условия: энергия, еда, не полный мусор.
 func _grow(dt: float) -> void:
 	for h: Building in _houses:
-		if h.residents >= get_house_limit(h):
+		if get_growth_block(h) != "":
 			h.growth_elapsed = 0.0
 			continue
 		h.growth_elapsed += dt
@@ -97,10 +152,10 @@ func _assign_jobs() -> void:
 		if not b.constructed or b.def.job_slots <= 0:
 			continue
 		var have: int = workers_at.get(b.id, []).size()
-		_update_no_workers_status(b, have)
 		for i: int in b.def.job_slots - have:
 			open_slots.append(b)
 	if open_slots.is_empty():
+		_update_worker_counts()
 		return
 	open_slots.sort_custom(func(a: Building, b: Building) -> bool:
 		var pa: int = _priority_of(a)
@@ -121,8 +176,21 @@ func _assign_jobs() -> void:
 			workers_at[victim.home.id].erase(victim)
 			_economy.reassign(victim, job)
 			changed_any = true
+	_update_worker_counts()
 	if changed_any:
 		changed.emit()
+
+
+## Записать в здания, сколько у них рабочих (для «!» и сводки).
+func _update_worker_counts() -> void:
+	var counts: Dictionary[int, int] = {}
+	for w: Worker in _economy.get_workers():
+		counts[w.home.id] = counts.get(w.home.id, 0) + 1
+	for b: Building in _world.get_buildings():
+		var n: int = counts.get(b.id, 0)
+		if b.worker_count != n:
+			b.worker_count = n
+			_world.notify_building_changed(b)
 
 
 ## Номер категории здания в списке приоритетов его владельца (меньше — важнее).
@@ -161,13 +229,3 @@ func _find_victim(job: Building, workers_at: Dictionary[int, Array]) -> Worker:
 				best_priority = p
 				best = w
 	return best
-
-
-func _update_no_workers_status(b: Building, have: int) -> void:
-	const NO_WORKERS: String = "нет рабочих"
-	if have == 0 and b.status == "":
-		b.status = NO_WORKERS
-		_world.notify_building_changed(b)
-	elif have > 0 and b.status == NO_WORKERS:
-		b.status = ""
-		_world.notify_building_changed(b)
