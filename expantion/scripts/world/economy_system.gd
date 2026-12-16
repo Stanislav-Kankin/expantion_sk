@@ -461,3 +461,46 @@ func _set_status(b: Building, text: String) -> void:
 	if b.status != text:
 		b.status = text
 		_world.notify_building_changed(b)
+
+
+# --- Сохранение ---
+
+## Рабочие сохраняются без текущего дела: при загрузке встают на месте и ищут работу заново.
+func save_state() -> Dictionary:
+	var workers: Array = []
+	for w: Worker in _workers:
+		workers.append({"owner": w.owner_id, "home": w.home.id, "house": w.house.id,
+			"pos": [w.pos.x, w.pos.y]})
+	return {"workers": workers, "next_id": _next_worker_id}
+
+
+## Груз в руках на момент сохранения: {owner_id: {res_id: amount}} — его вернём на склад.
+## Мусор не возвращаем (считаем вынесенным), стройкам «в пути» ничего не числится.
+func get_cargo_in_hands() -> Dictionary:
+	var result: Dictionary = {}
+	for w: Worker in _workers:
+		if not w.is_carrying() or w.carry_res == GARBAGE:
+			continue
+		if not result.has(w.owner_id):
+			result[w.owner_id] = {}
+		result[w.owner_id][w.carry_res] = result[w.owner_id].get(w.carry_res, 0) + w.carry_amount
+	return result
+
+
+func load_state(data: Dictionary, id_map: Dictionary) -> void:
+	for wd: Dictionary in data.get("workers", []):
+		var home: Building = id_map.get(int(wd["home"]))
+		var house: Building = id_map.get(int(wd["house"]))
+		if home == null or house == null:
+			continue
+		var w: Worker = Worker.new()
+		w.id = _next_worker_id
+		_next_worker_id += 1
+		w.owner_id = int(wd["owner"])
+		w.house = house
+		w.home = home
+		w.kind = Worker.kind_for(home.def)
+		var pos: Array = wd["pos"]
+		w.pos = Vector2(float(pos[0]), float(pos[1]))
+		_go_idle(w, 0.0)
+		_workers.append(w)

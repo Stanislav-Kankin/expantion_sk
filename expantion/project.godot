@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="expantion"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -21,6 +21,7 @@ Config="*res://autoload/config.gd"
 GameData="*res://autoload/game_data.gd"
 GameTime="*res://autoload/game_time.gd"
 EventBus="*res://autoload/event_bus.gd"
+GameSession="*res://autoload/game_session.gd"
 
 [display]
 

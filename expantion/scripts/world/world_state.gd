@@ -279,3 +279,92 @@ func _claim_territory(owner_id: int, center: Vector2, radius: float) -> void:
 				changed = true
 	if changed:
 		territory_changed.emit()
+
+
+# --- Сохранение ---
+
+func save_deposits() -> Array:
+	var result: Array = []
+	for cell: Vector2i in _deposit_ids:
+		result.append([cell.x, cell.y, _deposit_ids[cell], _deposit_amounts[cell]])
+	return result
+
+
+## Только при загрузке, до настройки поиска пути и отрисовки (без сигналов).
+func load_deposits(data: Array) -> void:
+	_deposit_ids.clear()
+	_deposit_amounts.clear()
+	for item: Array in data:
+		set_deposit(Vector2i(int(item[0]), int(item[1])), str(item[2]), int(item[3]))
+
+
+## Здания, склады, голод, приоритеты. Территория не сохраняется — пересчитывается из зданий.
+func save_state() -> Dictionary:
+	var buildings: Array = []
+	var ids: Array = _buildings.keys()
+	ids.sort()
+	for b_id: int in ids:
+		var b: Building = _buildings[b_id]
+		buildings.append({
+			"id": b.id, "def": b.def.id, "owner": b.owner_id, "cell": SaveGame.v2i_to_arr(b.cell),
+			"rotated": b.rotated, "constructed": b.constructed, "delivered": b.delivered,
+			"build_elapsed": b.build_elapsed, "residents": b.residents, "growth_elapsed": b.growth_elapsed,
+			"garbage": b.garbage, "level": b.level, "hp": b.hp, "upgrading": b.upgrading,
+			"upgrade_elapsed": b.upgrade_elapsed, "powered": b.powered,
+		})
+	var stores: Dictionary = {}
+	for owner_id: int in _stores:
+		var amounts: Dictionary = {}
+		for res_id: String in GameData.resource_ids:
+			amounts[res_id] = _stores[owner_id].get_amount(res_id)
+		stores[str(owner_id)] = amounts
+	var priorities: Dictionary = {}
+	for owner_id: int in _job_priorities:
+		priorities[str(owner_id)] = _job_priorities[owner_id]
+	var hungry: Dictionary = {}
+	for owner_id: int in _hungry:
+		hungry[str(owner_id)] = _hungry[owner_id]
+	return {"buildings": buildings, "stores": stores, "priorities": priorities, "hungry": hungry}
+
+
+## Восстановить мир. Здания ставятся обычным путём (с сигналами — системы сами их подхватят),
+## потом поверх записываются сохранённые поля. Возвращает: старый id -> новое здание.
+func load_state(data: Dictionary) -> Dictionary:
+	var id_map: Dictionary = {}
+	for bd: Dictionary in data.get("buildings", []):
+		var def: BuildingDef = GameData.get_building(str(bd["def"]))
+		if def == null:
+			continue
+		var b: Building = add_building(int(bd["owner"]), def, SaveGame.arr_to_v2i(bd["cell"]),
+			bool(bd["constructed"]), bool(bd.get("rotated", false)))
+		id_map[int(bd["id"])] = b
+		var delivered: Dictionary = bd.get("delivered", {})
+		for res_id: String in delivered:
+			b.delivered[res_id] = int(delivered[res_id])
+		b.build_elapsed = float(bd.get("build_elapsed", 0))
+		b.residents = int(bd.get("residents", 0))
+		b.growth_elapsed = float(bd.get("growth_elapsed", 0))
+		b.garbage = float(bd.get("garbage", 0))
+		b.level = int(bd.get("level", 1))
+		b.hp = int(bd.get("hp", b.hp))
+		# Питание пересчитается системой энергии, но до первого пересчёта дома не должны «обесточиться».
+		b.powered = bool(bd.get("powered", false))
+		if bool(bd.get("upgrading", false)):
+			start_upgrade(b)
+			b.upgrade_elapsed = float(bd.get("upgrade_elapsed", 0))
+		building_changed.emit(b)
+	var stores: Dictionary = data.get("stores", {})
+	for key: String in stores:
+		var store: ResourceStore = get_store(int(key))
+		var amounts: Dictionary = stores[key]
+		for res_id: String in amounts:
+			store.add(res_id, int(amounts[res_id]) - store.get_amount(res_id))
+	var priorities: Dictionary = data.get("priorities", {})
+	for key: String in priorities:
+		var order: Array[String] = []
+		order.assign(priorities[key])
+		set_job_priorities(int(key), order)
+	var hungry: Dictionary = data.get("hungry", {})
+	for key: String in hungry:
+		set_hungry(int(key), bool(hungry[key]))
+	return id_map

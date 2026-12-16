@@ -229,3 +229,18 @@ func _find_victim(job: Building, workers_at: Dictionary[int, Array]) -> Worker:
 				best_priority = p
 				best = w
 	return best
+
+
+# --- Сохранение (жители и мусор домов сохраняются вместе со зданиями) ---
+
+func save_state() -> Dictionary:
+	var debt: Dictionary = {}
+	for owner_id: int in _food_debt:
+		debt[str(owner_id)] = _food_debt[owner_id]
+	return {"food_debt": debt}
+
+
+func load_state(data: Dictionary) -> void:
+	var debt: Dictionary = data.get("food_debt", {})
+	for key: String in debt:
+		_food_debt[int(key)] = float(debt[key])

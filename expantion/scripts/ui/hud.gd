@@ -9,6 +9,9 @@ const FONT_SIZE: int = 24
 const SMALL_FONT_SIZE: int = 18
 const TOAST_SECONDS: float = 1.8
 
+## Нажата кнопка «Меню» — открывает main (меню в игре живёт отдельно от HUD).
+signal menu_requested
+
 var _world: WorldState
 var _build: BuildController
 var _commands: GameCommands
@@ -21,6 +24,8 @@ var _toast_tween: Tween
 ## Клетка, о которой показываем сводку (последний тап вне режима стройки).
 var _selected_cell: Vector2i = Vector2i.ZERO
 var _has_selection: bool = false
+var _missions: MissionSystem
+var _mission_label: Label
 
 ## %Имя — доступ к узлу с флагом «уникальное имя в сцене», путь до него неважен.
 @onready var _pause_button: Button = %PauseButton
@@ -52,6 +57,22 @@ func _ready() -> void:
 		_speed_buttons.append(button)
 
 	_pause_button.pressed.connect(GameTime.toggle_pause)
+	var menu_button: Button = _make_button("Меню", Vector2(120, 64), FONT_SIZE)
+	menu_button.pressed.connect(menu_requested.emit)
+	_pause_button.get_parent().add_child(menu_button)
+	_pause_button.get_parent().move_child(menu_button, 0)
+
+	# Строка текущей задачи — справа под ресурсами.
+	_mission_label = _make_bar_label()
+	_mission_label.add_theme_font_size_override("font_size", 22)
+	_mission_label.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
+	_mission_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_mission_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mission_label.offset_left = -16.0
+	_mission_label.offset_right = -16.0
+	_mission_label.offset_top = 128.0
+	add_child(_mission_label)
 	GameTime.speed_changed.connect(_on_speed_changed)
 	EventBus.cell_tapped.connect(_on_cell_tapped)
 	EventBus.message_shown.connect(_show_toast)
@@ -107,6 +128,16 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_build.ghost_changed.connect(_refresh_build)
 	_refresh_resources()
 	_refresh_build()
+
+
+func set_missions(missions: MissionSystem) -> void:
+	_missions = missions
+	_missions.changed.connect(_refresh_mission)
+	_refresh_mission()
+
+
+func _refresh_mission() -> void:
+	_mission_label.text = _missions.get_text()
 
 
 func _make_bar_label() -> Label:

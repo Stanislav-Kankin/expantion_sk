@@ -21,11 +21,25 @@ extends Node2D
 ## Последняя позиция мыши на экране — чтобы призрак не отставал, когда камера едет с клавиатуры.
 var _last_pointer_pos: Vector2 = Vector2.ZERO
 var _pathfinder: Pathfinder = Pathfinder.new()
+var _missions: MissionSystem = MissionSystem.new()
+var _game_menu: GameMenu = GameMenu.new()
+## Зерно карты этой партии (для справки в сохранении; залежи сохраняются целиком).
+var _seed: int = 0
+var _autosave_interval: float = 300.0
+var _autosave_elapsed: float = 0.0
 
 
 func _ready() -> void:
+	# GameSession — автозагрузка: меню положило туда, загружать ли сохранение или начать новую игру.
+	var save: Dictionary = GameSession.pending_load
+	GameSession.pending_load = {}
 	_world.setup(_map.width, _map.height)
-	_generate_map()
+	if save.is_empty():
+		_seed = GameSession.new_game_seed if GameSession.new_game_seed != 0 else Config.get_int("map/seed", 0)
+		_generate_map()
+	else:
+		_seed = int(save.get("seed", 0))
+		_world.load_deposits(save.get("deposits", []))
 	_pathfinder.setup(_world)
 	_map.bind_world(_world)
 	_commands.setup(_world)
@@ -33,6 +47,9 @@ func _ready() -> void:
 	_economy.setup(_world, _pathfinder)
 	_population.setup(_world, _economy)
 	_power.setup(_world, _economy)
+	_missions.name = "Missions"
+	add_child(_missions)
+	_missions.setup(_world, _population)
 	_territory_view.setup(_world, _map.cell_size)
 	_buildings_view.setup(_world, _map.cell_size)
 	_ghost_view.setup(_build, _map.cell_size)
@@ -40,6 +57,11 @@ func _ready() -> void:
 	_workers_view.setup(_economy, _map.cell_size)
 	_camera.setup(_map.get_bounds())
 	_hud.setup(_world, _build, _commands, _economy, _population)
+	_hud.set_missions(_missions)
+	_hud.menu_requested.connect(_game_menu.open)
+	add_child(_game_menu)
+	_game_menu.save_requested.connect(_save_to)
+	_game_menu.main_menu_requested.connect(_to_main_menu)
 
 	# connect — подписка на сигнал, как callbacks.append(func) в Python.
 	_input.pan_requested.connect(_on_pan)
@@ -52,7 +74,12 @@ func _ready() -> void:
 	_input.pause_toggle_requested.connect(GameTime.toggle_pause)
 	_input.speed_requested.connect(GameTime.set_speed_index)
 
-	_setup_start()
+	if save.is_empty():
+		_setup_start()
+		GameTime.set_speed_index(0)
+	else:
+		_apply_save(save)
+	_autosave_interval = Config.get_float("save/autosave_interval", 300.0)
 
 
 func _start_cell() -> Vector2i:
@@ -61,7 +88,7 @@ func _start_cell() -> Vector2i:
 
 
 func _generate_map() -> void:
-	MapGenerator.generate_deposits(_world, Config.get_int("map/seed", 0), _start_cell(),
+	MapGenerator.generate_deposits(_world, _seed, _start_cell(),
 		Config.get_float("map/start_clear_radius", 4.0))
 
 
@@ -80,6 +107,70 @@ func _setup_start() -> void:
 		var cell: Vector2i = center + Vector2i(int(offset[0]), int(offset[1]))
 		_world.add_building(WorldState.PLAYER_ID, GameData.get_building("house"), cell, true)
 	_camera.position = _map.cell_to_world(center)
+
+
+# --- Сохранение и загрузка ---
+
+## Снимок всей игры в словарь (потом он пишется в JSON).
+func capture_save() -> Dictionary:
+	var world: Dictionary = _world.save_state()
+	# Груз в руках рабочих при загрузке пропал бы — возвращаем его на склад в сохранении.
+	var cargo: Dictionary = _economy.get_cargo_in_hands()
+	for owner_id: int in cargo:
+		var amounts: Dictionary = world["stores"].get(str(owner_id), {})
+		for res_id: String in cargo[owner_id]:
+			amounts[res_id] = int(amounts.get(res_id, 0)) + int(cargo[owner_id][res_id])
+		world["stores"][str(owner_id)] = amounts
+	var stats: Dictionary = _population.get_stats(WorldState.PLAYER_ID)
+	return {
+		"seed": _seed,
+		"deposits": _world.save_deposits(),
+		"world": world,
+		"economy": _economy.save_state(),
+		"population": _population.save_state(),
+		"missions": _missions.save_state(),
+		"camera": {"pos": [_camera.position.x, _camera.position.y], "zoom": _camera.zoom.x},
+		"time": {"speed_index": GameTime.speed_index},
+		"summary": {"population": stats["total"], "base_level": _world.get_main_base_level(WorldState.PLAYER_ID)},
+	}
+
+
+func _apply_save(save: Dictionary) -> void:
+	var id_map: Dictionary = _world.load_state(save.get("world", {}))
+	_economy.load_state(save.get("economy", {}), id_map)
+	_population.load_state(save.get("population", {}))
+	_missions.load_state(save.get("missions", {}))
+	var cam: Dictionary = save.get("camera", {})
+	if cam.has("pos"):
+		_camera.position = Vector2(float(cam["pos"][0]), float(cam["pos"][1]))
+		var z: float = float(cam.get("zoom", 1.0))
+		_camera.zoom = Vector2(z, z)
+	GameTime.set_speed_index(int(save.get("time", {}).get("speed_index", 0)))
+
+
+func _save_to(slot: String) -> void:
+	if SaveGame.write(slot, capture_save()):
+		EventBus.message_shown.emit("Сохранено: %s" % MenuKit.slot_name(slot))
+
+
+func _to_main_menu() -> void:
+	SaveGame.write(SaveGame.AUTOSAVE, capture_save())
+	GameSession.go_to_main_menu()
+
+
+## Автосохранение по реальному времени (не по игровому: на паузе и ×3 — одинаково).
+func _process(delta: float) -> void:
+	_autosave_elapsed += delta
+	if _autosave_elapsed >= _autosave_interval:
+		_autosave_elapsed = 0.0
+		SaveGame.write(SaveGame.AUTOSAVE, capture_save())
+
+
+## Системные события: сворачивание на Android и закрытие окна на ПК — сохраняемся.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_node_ready():
+			SaveGame.write(SaveGame.AUTOSAVE, capture_save())
 
 
 func _screen_to_cell(screen_pos: Vector2) -> Vector2i:
