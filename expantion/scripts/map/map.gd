@@ -16,6 +16,8 @@ var cell_size: int = 0
 
 var _highlighted_cell: Vector2i = Vector2i(-1, -1)
 
+## Ground в сцене помечен show_behind_parent: иначе дочерний узел рисуется поверх родителя
+## и закрывает подсветку клетки, которую Map рисует в _draw().
 ## @onready — значение присваивается, когда узел готов (дети уже созданы).
 ## $Ground — короткая запись get_node("Ground"), дочерний узел из map.tscn.
 @onready var _ground: TileMapLayer = $Ground
@@ -77,6 +79,7 @@ func _paint_tile(image: Image, index: int, color: Color) -> void:
 func _fill_ground() -> void:
 	for y: int in height:
 		for x: int in width:
+			@warning_ignore("integer_division")  # деление нацело здесь и нужно
 			var dark: bool = ((x / CHECKER_BLOCK) + (y / CHECKER_BLOCK)) % 2 == 1
 			_ground.set_cell(Vector2i(x, y), SOURCE_ID, TILE_DARK if dark else TILE_LIGHT)
 
