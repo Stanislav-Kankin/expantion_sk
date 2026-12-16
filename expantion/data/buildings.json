@@ -340,6 +340,9 @@
 			"needs_power": false,
 			"color": "#5a5a5a",
 			"build_time": 2,
+			"_note_line": "line_build — ставится линией двумя нажатиями (начало и конец), под любым углом; занятые клетки пропускаются. TODO: баланс — line_max_length (наибольшая длина линии) черновая",
+			"line_build": true,
+			"line_max_length": 30,
 			"hp": 200
 		}
 	},

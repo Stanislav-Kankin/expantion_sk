@@ -57,6 +57,10 @@ var attack_cooldown: float = 1.0
 var capturable: bool = false
 ## Можно ли снести командой игрока (база — нельзя).
 var demolishable: bool = true
+## Ставится линией: два нажатия — начало и конец (заграждение).
+var line_build: bool = false
+## Наибольшая длина линии в клетках.
+var line_max_length: int = 1
 ## Уровни (база): по элементу на уровень, начиная с 1-го: {hp, cost, time}.
 var levels: Array[Dictionary] = []
 
@@ -140,6 +144,8 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.attack_range = float(attack.get("range", 0))
 	def.attack_cooldown = float(attack.get("cooldown", 1.0))
 	def.capturable = bool(d.get("capturable", false))
+	def.line_build = bool(d.get("line_build", false))
+	def.line_max_length = int(d.get("line_max_length", 1))
 	for lvl: Dictionary in d.get("levels", []):
 		def.levels.append(lvl)
 	var req: Dictionary = d.get("requires_nearby", {})

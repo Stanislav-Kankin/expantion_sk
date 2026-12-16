@@ -31,6 +31,43 @@ func place_building(owner_id: int, def_id: String, cell: Vector2i, rotated: bool
 	return ""
 
 
+## Клетки линии от a до b (алгоритм Брезенхема: лесенка под любым углом, соседние
+## клетки касаются стороной или углом). Не длиннее max_length клеток, считая от a.
+static func line_cells(a: Vector2i, b: Vector2i, max_length: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var dx: int = absi(b.x - a.x)
+	var dy: int = -absi(b.y - a.y)
+	var sx: int = 1 if a.x < b.x else -1
+	var sy: int = 1 if a.y < b.y else -1
+	var err: int = dx + dy
+	var c: Vector2i = a
+	while cells.size() < max_length:
+		cells.append(c)
+		if c == b:
+			break
+		var e2: int = 2 * err
+		if e2 >= dy:
+			err += dy
+			c.x += sx
+		if e2 <= dx:
+			err += dx
+			c.y += sy
+	return cells
+
+
+## Поставить линию одноклеточных зданий (заграждение) от from до to.
+## Клетки, где строить нельзя, пропускаются. Возвращает, сколько поставлено.
+func place_line(owner_id: int, def_id: String, from: Vector2i, to: Vector2i) -> int:
+	var def: BuildingDef = GameData.get_building(def_id)
+	if def == null or not def.line_build:
+		return 0
+	var placed: int = 0
+	for cell: Vector2i in line_cells(from, to, def.line_max_length):
+		if place_building(owner_id, def_id, cell) == "":
+			placed += 1
+	return placed
+
+
 ## Новый порядок приоритетов работ: должен содержать все категории ровно по одному разу.
 func set_job_priorities(owner_id: int, order: Array[String]) -> String:
 	var expected: Array[String] = GameData.job_category_ids.duplicate()

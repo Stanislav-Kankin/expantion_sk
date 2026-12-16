@@ -23,6 +23,9 @@ func _draw() -> void:
 	if _build == null or not _build.is_active() or not _build.ghost_visible:
 		return
 	var def: BuildingDef = _build.active_def
+	if _build.is_line_mode():
+		_draw_line_ghost()
+		return
 	var color: Color = OK_COLOR if _build.ghost_reason == "" else BAD_COLOR
 	var origin: Vector2i = _build.get_ghost_origin()
 	var size: Vector2i = _build.get_ghost_size()
@@ -36,3 +39,17 @@ func _draw() -> void:
 		draw_arc(center, def.power_radius * _cell_size, 0.0, TAU, 128, POWER_RADIUS_COLOR, 2.0)
 	if def.work_radius > 0.0:
 		draw_arc(center, def.work_radius * _cell_size, 0.0, TAU, 96, WORK_RADIUS_COLOR, 2.0)
+
+
+## Линия: каждая клетка своим цветом — зелёная встанет, красная будет пропущена.
+func _draw_line_ghost() -> void:
+	var cells: Array[Vector2i] = _build.get_ghost_cells()
+	for i: int in cells.size():
+		var ok: bool = i < _build.ghost_cells_ok.size() and _build.ghost_cells_ok[i]
+		var color: Color = OK_COLOR if ok else BAD_COLOR
+		var rect: Rect2 = Rect2(Vector2(cells[i]) * _cell_size, Vector2.ONE * _cell_size)
+		draw_rect(rect, color)
+		draw_rect(rect, Color(color, 1.0), false, 2.0)
+	# Начало линии — белая рамка, чтобы было видно, откуда тянем.
+	if _build.line_started:
+		draw_rect(Rect2(Vector2(_build.line_start) * _cell_size, Vector2.ONE * _cell_size), Color.WHITE, false, 3.0)
