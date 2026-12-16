@@ -139,7 +139,23 @@ func check_position(owner_id: int, def: BuildingDef, origin: Vector2i) -> String
 			return "Здесь %s" % GameData.get_deposit(_deposit_ids[cell]).display_name.to_lower()
 		if get_territory_owner(cell) != owner_id:
 			return "Не ваша территория"
+	if def.required_deposit != "":
+		var center: Vector2 = Building.footprint_center(def, origin)
+		if not has_deposit_near(center, def.required_radius, def.required_deposit):
+			return "Рядом нет: %s" % GameData.get_deposit(def.required_deposit).display_name.to_lower()
 	return ""
+
+
+## Есть ли в круге хотя бы одна клетка залежи этого типа.
+func has_deposit_near(center: Vector2, radius: float, dep_id: String) -> bool:
+	var r: int = ceili(radius)
+	var r2: float = radius * radius
+	for y: int in range(floori(center.y) - r, ceili(center.y) + r + 1):
+		for x: int in range(floori(center.x) - r, ceili(center.x) + r + 1):
+			var cell: Vector2i = Vector2i(x, y)
+			if get_deposit_id(cell) == dep_id and Vector2(cell).distance_squared_to(center) <= r2:
+				return true
+	return false
 
 
 ## Ставит здание без проверок. Снаружи вызывать через GameCommands

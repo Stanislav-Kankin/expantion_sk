@@ -25,6 +25,10 @@ var workers: int = 0
 var work_radius: float = 0.0
 ## Секунды добычи одной ходки.
 var work_time: float = 0.0
+## Условие места: в радиусе required_radius должна быть залежь required_deposit ("" — условия нет).
+## Лесоруб — только у леса, каменоломня — у камня; позже рыбак — у воды.
+var required_deposit: String = ""
+var required_radius: float = 0.0
 
 
 static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
@@ -47,4 +51,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.workers = int(d.get("workers", 0))
 	def.work_radius = float(d.get("work_radius", 0))
 	def.work_time = float(d.get("work_time", 0))
+	var req: Dictionary = d.get("requires_nearby", {})
+	def.required_deposit = str(req.get("deposit", ""))
+	def.required_radius = float(req.get("radius", 0))
 	return def

@@ -56,7 +56,11 @@
 			"extracts": "forest",
 			"workers": 1,
 			"work_radius": 6,
-			"work_time": 3
+			"work_time": 3,
+			"requires_nearby": {
+				"deposit": "forest",
+				"radius": 2
+			}
 		},
 		"quarry": {
 			"_todo": "TODO: баланс — цена, время стройки, радиус и время работы временные",
@@ -73,8 +77,13 @@
 			"extracts": "stone",
 			"workers": 1,
 			"work_radius": 6,
-			"work_time": 3
+			"work_time": 3,
+			"requires_nearby": {
+				"deposit": "stone",
+				"radius": 2
+			}
 		}
 	},
-	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные"
+	"_todo": "TODO: баланс — build_time всех зданий, кроме дома (5 с по GDD), и число носильщиков базы временные",
+	"_note_requires": "requires_nearby — где можно ставить: в радиусе radius от здания должна быть хотя бы одна клетка залежи deposit. TODO: баланс — радиус 2 временный"
 }
