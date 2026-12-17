@@ -2,11 +2,12 @@
 	"_note": "ИИ-противники (этап 7). Решение автора: три уровня сложности. ИИ меняет мир только через GameCommands, как игрок.",
 	"default_difficulty": "normal",
 	"_note_difficulties": "think_interval — раз во сколько игровых секунд ИИ принимает решение; max_sites — сколько строек он ведёт одновременно; attack_squad — сколько стрелков собрать для атаки; first_attack_minute — не нападать раньше этой минуты игры",
+	"_note_attack_later": "Решение автора (этап 8): ИИ атакует позже. TODO: баланс — насколько позже, не сказано; временно +4 минуты (было 8 / 6 / 4)",
 	"_todo_difficulties": "TODO: баланс — все параметры сложности черновые (пример из плана этапа 7: лёгкий — 4 стрелка не раньше 8 минут, сложный — 8 стрелков с 4-й минуты)",
 	"difficulties": [
-		{"id": "easy", "name": "Лёгкий", "think_interval": 3.0, "max_sites": 1, "attack_squad": 4, "first_attack_minute": 8},
-		{"id": "normal", "name": "Обычный", "think_interval": 2.0, "max_sites": 2, "attack_squad": 6, "first_attack_minute": 6},
-		{"id": "hard", "name": "Сложный", "think_interval": 1.0, "max_sites": 3, "attack_squad": 8, "first_attack_minute": 4}
+		{"id": "easy", "name": "Лёгкий", "think_interval": 3.0, "max_sites": 1, "attack_squad": 4, "first_attack_minute": 12},
+		{"id": "normal", "name": "Обычный", "think_interval": 2.0, "max_sites": 2, "attack_squad": 6, "first_attack_minute": 10},
+		{"id": "hard", "name": "Сложный", "think_interval": 1.0, "max_sites": 3, "attack_squad": 8, "first_attack_minute": 8}
 	],
 	"military": {
 		"_note": "Армия ИИ: нанимает unit, пока армия меньше лимита казарм и после найма на складе остаётся не меньше food_reserve пищи. Свободные стрелки ждут у базы в rally_distance клеток в сторону ближайшего врага. Здания с place: front в порядке застройки ставятся в front_distance клеток от главной базы в сторону ближайшего врага.",

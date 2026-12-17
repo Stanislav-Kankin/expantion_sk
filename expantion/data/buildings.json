@@ -188,7 +188,8 @@
 			"hp": 150,
 			"extracts": "stone",
 			"work_radius": 6,
-			"work_time": 5,
+			"_note_work_time": "Решение автора (этап 8): 3 с, как лесопилка (было 5) — камень после цен ×5 стал узким местом",
+			"work_time": 3,
 			"requires_nearby": {
 				"deposit": "stone",
 				"radius": 2
