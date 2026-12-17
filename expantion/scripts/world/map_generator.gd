@@ -3,6 +3,35 @@ class_name MapGenerator
 ## функция от координат: соседние клетки получают близкие значения, поэтому выходят пятна, а не крошка.
 
 
+## Стартовые места фракций: равномерно по кругу вокруг центра карты.
+## teams — команда каждой фракции (в порядке фракций); ответ — центры в том же порядке.
+## Фракции одной команды идут по кругу подряд — союзники оказываются соседями.
+## Поворот круга случайный от зерна. Одна фракция (песочница) — в центре карты.
+static func pick_start_centers(seed_value: int, teams: Array[int], width: int, height: int,
+		ring_factor: float) -> Array[Vector2i]:
+	@warning_ignore("integer_division")
+	var center: Vector2 = Vector2(width / 2, height / 2)
+	var result: Array[Vector2i] = []
+	result.resize(teams.size())
+	if teams.size() <= 1:
+		result.fill(Vector2i(center))
+		return result
+	# Порядок по кругу: сначала по команде, внутри команды — по порядку фракций.
+	var order: Array[int] = []
+	for i: int in teams.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return teams[a] < teams[b] or (teams[a] == teams[b] and a < b))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value + 999  # своё зерно, чтобы не зависеть от залежей и препятствий
+	var turn: float = rng.randf_range(0.0, TAU)
+	var radius: float = mini(width, height) * ring_factor
+	for k: int in order.size():
+		var p: Vector2 = center + Vector2.from_angle(turn + TAU * k / order.size()) * radius
+		result[order[k]] = Vector2i(roundi(p.x), roundi(p.y))
+	return result
+
+
 ## clear_centers — площадки без залежей (стартовые места фракций).
 static func generate_deposits(world: WorldState, seed_value: int, clear_centers: Array[Vector2i], clear_radius: float) -> void:
 	var index: int = 0

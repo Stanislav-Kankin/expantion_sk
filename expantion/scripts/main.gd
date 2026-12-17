@@ -18,6 +18,8 @@ extends Node2D
 @onready var _input: InputRouter = $InputRouter
 @onready var _hud: CanvasLayer = $HUD
 
+## Стартовые центры фракций (номер фракции -> клетка) — считаются до генерации карты.
+var _start_centers: Dictionary[int, Vector2i] = {}
 ## Последняя позиция мыши на экране — чтобы призрак не отставал, когда камера едет с клавиатуры.
 var _last_pointer_pos: Vector2 = Vector2.ZERO
 var _pathfinder: Pathfinder = Pathfinder.new()
@@ -145,13 +147,22 @@ func _ready() -> void:
 	_autosave_interval = Config.get_float("save/autosave_interval", 300.0)
 
 
-func _start_cell() -> Vector2i:
-	@warning_ignore("integer_division")
-	return Vector2i(_map.width / 2, _map.height / 2)
+## Где стартует каждая фракция партии: по кругу, союзники рядом (в песочнице — центр карты).
+func _pick_start_centers() -> void:
+	var teams: Array[int] = []
+	for f: MatchSettings.Faction in _match.factions:
+		teams.append(f.team)
+	var centers: Array[Vector2i] = MapGenerator.pick_start_centers(_seed, teams, _map.width, _map.height,
+		Config.get_float("survival/ring_factor", 0.35))
+	_start_centers.clear()
+	for i: int in _match.factions.size():
+		_start_centers[_match.factions[i].id] = centers[i]
 
 
 func _generate_map() -> void:
-	var clear: Array[Vector2i] = [_start_cell()]
+	_pick_start_centers()
+	var clear: Array[Vector2i] = []
+	clear.assign(_start_centers.values())  # вокруг каждого старта — свободная площадка
 	var clear_radius: float = Config.get_float("map/start_clear_radius", 4.0)
 	MapGenerator.generate_deposits(_world, _seed, clear, clear_radius)
 	MapGenerator.generate_obstacles(_world, _seed, clear, clear_radius,
@@ -159,28 +170,33 @@ func _generate_map() -> void:
 		Config.get_int("obstacles/size_max", 1))
 
 
-## Стартовая расстановка: запас ресурсов, база игрока в центре карты и дома рядом.
+## Стартовая расстановка: у каждой фракции партии одинаковый старт — база, дома, жители, ресурсы.
 func _setup_start() -> void:
-	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
+	for f: MatchSettings.Faction in _match.factions:
+		_setup_faction_start(f.id, _start_centers[f.id])
+	_camera.position = _map.cell_to_world(_start_centers.get(WorldState.PLAYER_ID, Vector2i.ZERO))
+
+
+## Старт одной фракции: запас ресурсов, база в center и дома рядом.
+func _setup_faction_start(owner_id: int, center: Vector2i) -> void:
+	var store: ResourceStore = _world.get_store(owner_id)
 	var start_resources: Dictionary = Config.get_value("start/resources", {})
 	var factor: float = _start_resources_factor()
 	for res_id: String in start_resources:
 		store.add(res_id, ceili(int(start_resources[res_id]) * factor))
-	var center: Vector2i = _start_cell()
 	var base_def: BuildingDef = GameData.get_building("base")
 	@warning_ignore("integer_division")
 	var base_origin: Vector2i = center - Vector2i((base_def.size.x - 1) / 2, (base_def.size.y - 1) / 2)
-	_world.add_building(WorldState.PLAYER_ID, base_def, base_origin, true)
+	_world.add_building(owner_id, base_def, base_origin, true)
 	var houses: Array[Building] = []
 	for offset: Array in Config.get_value("population/start_houses", []):
 		var cell: Vector2i = center + Vector2i(int(offset[0]), int(offset[1]))
-		houses.append(_world.add_building(WorldState.PLAYER_ID, GameData.get_building("house"), cell, true))
+		houses.append(_world.add_building(owner_id, GameData.get_building("house"), cell, true))
 	# Дополнительные стартовые жители — по одному в дома по кругу.
 	for i: int in Config.get_int("population/start_extra_residents", 0):
 		if houses.is_empty():
 			break
 		houses[i % houses.size()].residents += 1
-	_camera.position = _map.cell_to_world(center)
 
 
 
