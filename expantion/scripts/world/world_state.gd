@@ -29,6 +29,8 @@ signal priorities_changed(owner_id: int)
 signal deposit_changed(cell: Vector2i)
 ## Клетка стала проходимой или непроходимой — для поиска пути.
 signal passability_changed(cell: Vector2i, passable: bool)
+## Фракция изучила исследование (этап 8).
+signal research_added(owner_id: int, research_id: String)
 
 var width: int = 0
 var height: int = 0
@@ -70,6 +72,10 @@ var _upgrading: Array[Building] = []
 var _repairing: Array[Building] = []
 ## Порядок приоритетов работ по фракциям: список id категорий.
 var _job_priorities: Dictionary[int, Array] = {}
+## Изученные исследования: owner_id -> [id]. Бонусы от них — в FactionMods.
+var _research_done: Dictionary[int, Array] = {}
+## Здания, где сейчас идёт исследование.
+var _researching: Array[Building] = []
 ## Залежи: клетка -> тип (id из deposits.json) и сколько осталось.
 var _deposit_ids: Dictionary[Vector2i, String] = {}
 var _deposit_amounts: Dictionary[Vector2i, int] = {}
@@ -80,6 +86,7 @@ var _obstacles: Dictionary[Vector2i, String] = {}
 func setup(map_width: int, map_height: int) -> void:
 	width = map_width
 	height = map_height
+	FactionMods.reset()  # бонусы прошлой партии не переносятся
 
 
 func _process(delta: float) -> void:
@@ -126,6 +133,73 @@ func get_job_priorities(owner_id: int) -> Array[String]:
 func set_job_priorities(owner_id: int, order: Array[String]) -> void:
 	_job_priorities[owner_id] = order.duplicate()
 	priorities_changed.emit(owner_id)
+
+
+# --- Исследования ---
+
+func has_research(owner_id: int, research_id: String) -> bool:
+	return _research_done.get(owner_id, []).has(research_id)
+
+
+func get_researching() -> Array[Building]:
+	return _researching
+
+
+## Идёт ли это исследование у фракции в каком-нибудь здании.
+func is_researching(owner_id: int, research_id: String) -> bool:
+	for b: Building in _researching:
+		if b.owner_id == owner_id and b.research_id == research_id:
+			return true
+	return false
+
+
+## Только для GameCommands: здание начинает исследование.
+func start_research(b: Building, research_id: String) -> void:
+	b.research_id = research_id
+	b.research_elapsed = 0.0
+	if not _researching.has(b):
+		_researching.append(b)
+	building_changed.emit(b)
+
+
+## Только для GameCommands и ResearchSystem: исследование в здании прекращено или закончено.
+func stop_research(b: Building) -> void:
+	b.research_id = ""
+	b.research_elapsed = 0.0
+	_researching.erase(b)
+	building_changed.emit(b)
+
+
+## Фракция изучила исследование: бонусы пересчитываются, HP стреляющих зданий растёт вместе с потолком.
+func add_research(owner_id: int, research_id: String) -> void:
+	if has_research(owner_id, research_id):
+		return
+	var old_max: Dictionary = {}
+	for b: Building in _buildings.values():
+		if b.owner_id == owner_id:
+			old_max[b] = b.get_max_hp()
+	if not _research_done.has(owner_id):
+		_research_done[owner_id] = []
+	_research_done[owner_id].append(research_id)
+	_recompute_mods(owner_id)
+	for b: Building in old_max:
+		var grow: int = b.get_max_hp() - int(old_max[b])
+		if grow != 0:
+			b.hp = clampi(b.hp + grow, 1, b.get_max_hp())
+			building_changed.emit(b)
+	research_added.emit(owner_id, research_id)
+	territory_changed.emit()  # радиусы энергии могли вырасти — пусть виды и энергия пересчитаются
+
+
+func _recompute_mods(owner_id: int) -> void:
+	var mods: Dictionary = {}
+	for research_id: Variant in _research_done.get(owner_id, []):
+		var r: ResearchDef = GameData.get_research(str(research_id))
+		if r == null:
+			continue
+		for key: String in r.effects:
+			mods[key] = float(mods.get(key, 0.0)) + r.effects[key]
+	FactionMods.set_mods(owner_id, mods)
 
 
 func is_hungry(owner_id: int) -> bool:
@@ -179,7 +253,7 @@ func start_upgrade(b: Building) -> void:
 func finish_upgrade(b: Building) -> void:
 	b.upgrading = false
 	b.level += 1
-	b.hp = b.def.get_level_hp(b.level)
+	b.hp = b.get_max_hp()
 	_upgrading.erase(b)
 	building_upgraded.emit(b)
 	building_changed.emit(b)
@@ -400,7 +474,7 @@ func add_building(owner_id: int, def: BuildingDef, origin: Vector2i, constructed
 	b.owner_id = owner_id
 	b.cell = origin
 	b.rotated = rotated
-	b.hp = def.get_level_hp(1)
+	b.hp = b.get_max_hp()
 	_buildings[b.id] = b
 	for cell: Vector2i in b.get_cells():
 		_occupied[cell] = b.id
@@ -496,6 +570,11 @@ func transfer_buildings(list: Array[Building], new_owner: int) -> void:
 			_lose_warehouse_stock(b)
 			b.stock_incoming.clear()
 		b.owner_id = new_owner
+		# Захваченное здание бросает исследование (его оплатил прежний владелец).
+		if b.research_id != "":
+			b.research_id = ""
+			b.research_elapsed = 0.0
+			_researching.erase(b)
 		if b.constructed and b.def.warehouse_capacity > 0:
 			if not _warehouses.has(new_owner):
 				_warehouses[new_owner] = []
@@ -541,6 +620,7 @@ func remove_building(b: Building) -> void:
 	_sites.erase(b)
 	_upgrading.erase(b)
 	_repairing.erase(b)
+	_researching.erase(b)
 	if _storages.has(b.owner_id):
 		_storages[b.owner_id].erase(b)
 	if b.def.warehouse_capacity > 0:
@@ -614,7 +694,7 @@ func save_state() -> Dictionary:
 			"repair_hp_left": b.repair_hp_left,
 			"stock": b.stock, "accepts": b.accepts,
 			"build_time_override": b.build_time_override, "unpacking": b.unpacking,
-			"urgent": b.urgent,
+			"urgent": b.urgent, "research_id": b.research_id, "research_elapsed": b.research_elapsed,
 		})
 	var stores: Dictionary = {}
 	for owner_id: int in _stores:
@@ -637,7 +717,15 @@ func save_state() -> Dictionary:
 			ids_order.append(b.id)
 		storage_order[str(owner_id)] = ids_order
 	return {"buildings": buildings, "stores": stores, "priorities": priorities, "hungry": hungry,
-		"storage_order": storage_order, "play_time": play_time, "match_stats": _stats_to_save()}
+		"storage_order": storage_order, "play_time": play_time, "match_stats": _stats_to_save(),
+		"research": _research_to_save()}
+
+
+func _research_to_save() -> Dictionary:
+	var result: Dictionary = {}
+	for owner_id: int in _research_done:
+		result[str(owner_id)] = _research_done[owner_id].duplicate()
+	return result
 
 
 func _stats_to_save() -> Dictionary:
@@ -652,6 +740,17 @@ func _stats_to_save() -> Dictionary:
 func load_state(data: Dictionary) -> Dictionary:
 	_loading = true
 	play_time = float(data.get("play_time", 0.0))
+	# Исследования — до зданий: от них зависит наибольшее HP.
+	_research_done.clear()
+	_researching.clear()
+	FactionMods.reset()
+	var saved_research: Dictionary = data.get("research", {})
+	for key: String in saved_research:
+		var ids: Array = []
+		for research_id: Variant in saved_research[key]:
+			ids.append(str(research_id))
+		_research_done[int(key)] = ids
+		_recompute_mods(int(key))
 	match_stats.clear()
 	var saved_stats: Dictionary = data.get("match_stats", {})
 	for key: String in saved_stats:
@@ -696,6 +795,10 @@ func load_state(data: Dictionary) -> Dictionary:
 		if bool(bd.get("upgrading", false)):
 			start_upgrade(b)
 			b.upgrade_elapsed = float(bd.get("upgrade_elapsed", 0))
+		var research_id: String = str(bd.get("research_id", ""))
+		if research_id != "" and GameData.get_research(research_id) != null:
+			start_research(b, research_id)
+			b.research_elapsed = float(bd.get("research_elapsed", 0))
 		building_changed.emit(b)
 	var stores: Dictionary = data.get("stores", {})
 	for key: String in stores:

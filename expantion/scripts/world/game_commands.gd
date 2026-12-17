@@ -231,7 +231,7 @@ func get_repair_step_cost() -> Dictionary[String, int]:
 
 ## Сколько порций нужно до полного HP (неполная сотня — целая порция).
 func get_repair_steps_needed(b: Building) -> int:
-	var missing: int = b.def.get_level_hp(b.level) - b.hp
+	var missing: int = b.get_max_hp() - b.hp
 	return maxi(0, ceili(missing / float(get_repair_step_hp())))
 
 
@@ -277,7 +277,7 @@ func repair_building(owner_id: int, b: Building, steps: int) -> String:
 	if reason != "":
 		return reason
 	_world.get_store(owner_id).spend(get_repair_cost(steps))
-	var max_hp: int = b.def.get_level_hp(b.level)
+	var max_hp: int = b.get_max_hp()
 	_world.start_repair(b, mini(steps * get_repair_step_hp(), max_hp - b.hp))
 	return ""
 
@@ -308,4 +308,56 @@ func upgrade_building(owner_id: int, b: Building) -> String:
 		return reason
 	_world.get_store(owner_id).spend(b.def.get_level_cost(b.level + 1))
 	_world.start_upgrade(b)
+	return ""
+
+
+# --- Исследования (этап 8) ---
+
+## Можно ли начать исследование в этом здании. Пустая строка — можно, иначе причина.
+func check_research(owner_id: int, b: Building, research_id: String) -> String:
+	var r: ResearchDef = GameData.get_research(research_id)
+	if b == null or b.owner_id != owner_id:
+		return "Это не наше здание"
+	if r == null or r.building != b.def.id:
+		return "Здесь это не изучают"
+	if not b.constructed:
+		return "Здание ещё строится"
+	if _world.has_research(owner_id, research_id):
+		return "Уже изучено"
+	if b.research_id != "":
+		return "Здание уже исследует"
+	if _world.is_researching(owner_id, research_id):
+		return "Уже изучается в другом здании"
+	for req: String in r.requires:
+		if not _world.has_research(owner_id, req):
+			var req_def: ResearchDef = GameData.get_research(req)
+			return "Сначала изучите «%s»" % (req_def.display_name if req_def != null else req)
+	if r.requires_base_level > 0 and _world.get_main_base_level(owner_id) < r.requires_base_level:
+		return "Нужна база ур. %d" % r.requires_base_level
+	var missing: Dictionary[String, int] = _world.get_store(owner_id).get_missing(r.cost)
+	if not missing.is_empty():
+		return "Не хватает: " + GameData.format_cost(missing)
+	return ""
+
+
+## Начать исследование: цена списывается сразу, дальше идёт таймер (ResearchSystem).
+func start_research(owner_id: int, b: Building, research_id: String) -> String:
+	var reason: String = check_research(owner_id, b, research_id)
+	if reason != "":
+		return reason
+	_world.get_store(owner_id).spend(GameData.get_research(research_id).cost)
+	_world.start_research(b, research_id)
+	return ""
+
+
+## Отменить исследование: цена возвращается целиком.
+func cancel_research(owner_id: int, b: Building) -> String:
+	if b == null or b.owner_id != owner_id or b.research_id == "":
+		return "Нечего отменять"
+	var r: ResearchDef = GameData.get_research(b.research_id)
+	if r != null:
+		var store: ResourceStore = _world.get_store(owner_id)
+		for res_id: String in r.cost:
+			store.add(res_id, r.cost[res_id])
+	_world.stop_research(b)
 	return ""

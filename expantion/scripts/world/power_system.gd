@@ -45,7 +45,7 @@ func _recalculate() -> void:
 		var powered: bool = false
 		for s: Building in _working_stations:
 			if s.owner_id == b.owner_id \
-					and b.get_center().distance_to(s.get_center()) <= s.def.power_radius:
+					and b.get_center().distance_to(s.get_center()) <= s.get_power_radius():
 				powered = true
 				break
 		if powered != b.powered:

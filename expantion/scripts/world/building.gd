@@ -55,6 +55,9 @@ var cooldown_left: float = 0.0
 var train_queue: Array[String] = []
 ## Сколько секунд уже идёт найм первого в очереди.
 var train_elapsed: float = 0.0
+## Исследование в работе (этап 8): id или "" и сколько секунд уже идёт.
+var research_id: String = ""
+var research_elapsed: float = 0.0
 ## Добывающее здание: сколько игровых секунд вокруг нет ресурсов (дойдёт до порога — снос).
 var depleted_elapsed: float = 0.0
 ## Через сколько секунд снос без ресурсов (заполняет EconomySystem из конфига, для подсказки).
@@ -62,8 +65,19 @@ var depleted_limit: float = 0.0
 
 
 ## HP и рабочие места с учётом уровня здания.
+## Стреляющие здания (маяк, башня) получают бонус HP от исследований.
 func get_max_hp() -> int:
-	return def.get_level_hp(level)
+	var base: int = def.get_level_hp(level)
+	if def.attack_damage > 0:
+		return roundi(base * FactionMods.get_factor(owner_id, "defense_hp_pct"))
+	return base
+
+
+## Радиус питания энергостанции с бонусом исследований.
+func get_power_radius() -> float:
+	if def.power_radius <= 0.0:
+		return 0.0
+	return def.power_radius + FactionMods.get_value(owner_id, "power_radius_add")
 
 
 func get_job_slots() -> int:

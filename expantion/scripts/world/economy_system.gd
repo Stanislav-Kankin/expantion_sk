@@ -107,7 +107,7 @@ func _update_repairs(dt: float) -> void:
 		if add <= 0:
 			continue
 		b.repair_fraction -= add
-		var max_hp: int = b.def.get_level_hp(b.level)
+		var max_hp: int = b.get_max_hp()
 		b.hp = mini(max_hp, b.hp + add)
 		b.repair_hp_left -= add
 		if b.hp >= max_hp or b.repair_hp_left <= 0:
@@ -555,7 +555,8 @@ func _arrive(w: Worker) -> void:
 				_abort(w)
 		Worker.Step.TO_DEPOSIT:
 			w.state = Worker.State.WORKING
-			w.timer = w.home.def.get_work_time(w.home.level)
+			# Исследование «Добыча» ускоряет работу на залежи.
+			w.timer = w.home.def.get_work_time(w.home.level) / FactionMods.get_factor(w.owner_id, "extraction_speed_pct")
 		Worker.Step.TO_STORAGE:
 			var wh: Building = w.target_building
 			_world.get_store(w.owner_id).add(w.carry_res, w.carry_amount)

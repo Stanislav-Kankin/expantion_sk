@@ -366,7 +366,7 @@ func _stations() -> Array[Building]:
 
 func _is_powered_at(center: Vector2, stations: Array[Building]) -> bool:
 	for s: Building in stations:
-		if center.distance_to(s.get_center()) <= s.def.power_radius:
+		if center.distance_to(s.get_center()) <= s.get_power_radius():
 			return true
 	return false
 

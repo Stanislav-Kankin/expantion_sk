@@ -25,4 +25,4 @@ func _draw() -> void:
 		return
 	for s: Building in _power.get_working_stations():
 		var center: Vector2 = (s.get_center() + Vector2(0.5, 0.5)) * _cell_size
-		draw_arc(center, s.def.power_radius * _cell_size, 0.0, TAU, 128, COLOR, 2.0)
+		draw_arc(center, s.get_power_radius() * _cell_size, 0.0, TAU, 128, COLOR, 2.0)

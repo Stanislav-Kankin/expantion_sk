@@ -28,5 +28,12 @@ var hold_left: float = 0.0
 var dead: bool = false
 
 
+## Наибольшее HP с учётом исследований: техника крепче после «Брони техники».
+func get_max_hp() -> int:
+	if def.vehicle:
+		return roundi(def.hp * FactionMods.get_factor(owner_id, "vehicle_hp_pct"))
+	return def.hp
+
+
 func get_cell() -> Vector2i:
 	return Vector2i(roundi(pos.x), roundi(pos.y))

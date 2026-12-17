@@ -66,7 +66,7 @@ func _draw() -> void:
 			var t: float = b.upgrade_elapsed / maxf(b.def.get_level_time(b.level + 1), 0.001)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * t, bar.size.y)), BUILD_COLOR)
 		# Полоска HP сверху — только у повреждённых.
-		var max_hp: int = b.def.get_level_hp(b.level)
+		var max_hp: int = b.get_max_hp()
 		if b.constructed and b.hp < max_hp and max_hp > 0:
 			var hp_bar: Rect2 = Rect2(rect.position.x, rect.position.y - BAR_HEIGHT - 1.0, rect.size.x, BAR_HEIGHT)
 			draw_rect(hp_bar, Color(0.15, 0.05, 0.05, 0.85))

@@ -3,7 +3,7 @@ extends Button
 ## Квадратная кнопка с иконкой, нарисованной кодом (своей графики пока нет — этап 8).
 ## Неактивная — серая.
 
-enum Kind { DEMOLISH, REPAIR, UPGRADE, TRAIN, STORAGE, URGENT }
+enum Kind { DEMOLISH, REPAIR, UPGRADE, TRAIN, STORAGE, URGENT, RESEARCH }
 
 const SIZE: Vector2 = Vector2(64, 64)
 const ACTIVE: Color = Color(0.95, 0.95, 0.9)
@@ -62,6 +62,16 @@ func _draw() -> void:
 			var ink: Color = Color(0.1, 0.1, 0.1) if button_pressed and not disabled else c
 			draw_rect(Rect2(mid.x - 3, mid.y - s * 0.22, 6, s * 0.28), ink)
 			draw_circle(mid + Vector2(0, s * 0.17), 3.5, ink)
+		Kind.RESEARCH:
+			# Колба: горлышко и треугольная колба с жидкостью.
+			draw_rect(Rect2(mid.x - s * 0.07, mid.y - s * 0.32, s * 0.14, s * 0.2), c, false, 3.0)
+			var flask: PackedVector2Array = PackedVector2Array([mid + Vector2(-s * 0.07, -s * 0.12),
+				mid + Vector2(-s * 0.28, s * 0.28), mid + Vector2(s * 0.28, s * 0.28), mid + Vector2(s * 0.07, -s * 0.12)])
+			draw_polyline(flask, c, 3.0)
+			draw_line(flask[1], flask[2], c, 3.0)
+			draw_colored_polygon(PackedVector2Array([mid + Vector2(-s * 0.18, s * 0.08),
+				mid + Vector2(-s * 0.26, s * 0.26), mid + Vector2(s * 0.26, s * 0.26), mid + Vector2(s * 0.18, s * 0.08)]),
+				INACTIVE if disabled else DOLLAR)
 		Kind.STORAGE:
 			# Ящик с крышкой и стрелкой внутрь — «принимать ресурсы».
 			draw_rect(Rect2(mid.x - s * 0.26, mid.y - s * 0.05, s * 0.52, s * 0.3), c, false, 3.0)

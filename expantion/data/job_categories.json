@@ -6,6 +6,7 @@
 		{"id": "construction", "name": "Стройка"},
 		{"id": "extraction", "name": "Добыча"},
 		{"id": "garbage", "name": "Мусор"},
-		{"id": "military", "name": "Армия"}
+		{"id": "military", "name": "Армия"},
+		{"id": "research", "name": "Наука"}
 	]
 }

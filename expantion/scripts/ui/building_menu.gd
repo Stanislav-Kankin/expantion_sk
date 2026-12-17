@@ -49,6 +49,11 @@ var _train_box: VBoxContainer
 var _train_buttons: Dictionary[String, Button] = {}
 var _cancel_train_button: Button
 
+var _research_box: VBoxContainer
+var _research_buttons: Dictionary[String, Button] = {}
+var _research_progress: Label
+var _cancel_research_button: Button
+
 
 func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera: Camera2D, cell_size: int) -> void:
 	_world = world
@@ -76,6 +81,7 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 	_build_upgrade()
 	_build_train()
 	_build_storage()
+	_build_research()
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -85,7 +91,8 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 	_icon_row = row
 	for entry: Array in [["demolish", ActionIcon.Kind.DEMOLISH], ["repair", ActionIcon.Kind.REPAIR],
 			["upgrade", ActionIcon.Kind.UPGRADE], ["train", ActionIcon.Kind.TRAIN],
-			["storage", ActionIcon.Kind.STORAGE], ["urgent", ActionIcon.Kind.URGENT]]:
+			["storage", ActionIcon.Kind.STORAGE], ["research", ActionIcon.Kind.RESEARCH],
+			["urgent", ActionIcon.Kind.URGENT]]:
 		var icon: ActionIcon = ActionIcon.new(entry[1])
 		icon.pressed.connect(_on_icon.bind(str(entry[0])))
 		row.add_child(icon)
@@ -102,6 +109,7 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 			show_for(_building))
 	_world.get_store(WorldState.PLAYER_ID).changed.connect(refresh)
 	_units.units_changed.connect(refresh)
+	_world.research_added.connect(func(_owner_id: int, _research_id: String) -> void: refresh())
 
 
 ## Показать меню для здания (своего) или спрятать (null или чужое).
@@ -162,16 +170,19 @@ func refresh() -> void:
 		return
 	var b: Building = _building
 	var can_upgrade: bool = b.constructed and b.def.get_max_level() > 1 and b.level < b.def.get_max_level() and not b.upgrading
-	var can_repair: bool = b.constructed and b.repair_hp_left <= 0 and b.hp < b.def.get_level_hp(b.level)
+	var can_repair: bool = b.constructed and b.repair_hp_left <= 0 and b.hp < b.get_max_hp()
 	var can_demolish: bool = _commands.check_demolish(WorldState.PLAYER_ID, b) == ""
 	var can_train: bool = b.constructed and not b.def.trains.is_empty()
+	var has_research: bool = not GameData.get_research_for(b.def.id).is_empty()
 	var available: Dictionary[String, bool] = {"demolish": can_demolish, "repair": can_repair,
 		"upgrade": can_upgrade, "train": can_train,
-		"storage": b.constructed and b.def.warehouse_capacity > 0, "urgent": not b.constructed}
+		"storage": b.constructed and b.def.warehouse_capacity > 0, "urgent": not b.constructed,
+		"research": b.constructed and has_research}
 	for key: String in _icons:
 		var icon: ActionIcon = _icons[key]
 		icon.visible = (key != "train" or not b.def.trains.is_empty()) \
 			and (key != "storage" or b.def.warehouse_capacity > 0) \
+			and (key != "research" or has_research) \
 			and (key != "urgent" or not b.constructed)  # «солдат» — у казармы, «ящик» — у склада, «!» — у стройки
 		icon.disabled = not available[key]
 		if not available[key] and _section == key:
@@ -184,6 +195,7 @@ func refresh() -> void:
 	_upgrade_box.visible = _section == "upgrade"
 	_train_box.visible = _section == "train"
 	_storage_box.visible = _section == "storage"
+	_research_box.visible = _section == "research"
 	match _section:
 		"demolish":
 			_refresh_demolish()
@@ -195,6 +207,8 @@ func refresh() -> void:
 			_refresh_train()
 		"storage":
 			_refresh_storage()
+		"research":
+			_refresh_research()
 
 
 # --- Снос ---
@@ -261,7 +275,7 @@ func _refresh_repair() -> void:
 	var step_hp: int = _commands.get_repair_step_hp()
 	var needed: int = _commands.get_repair_steps_needed(b)
 	var affordable: int = _commands.get_repair_steps_affordable(WorldState.PLAYER_ID, b)
-	var missing_hp: int = b.def.get_level_hp(b.level) - b.hp
+	var missing_hp: int = b.get_max_hp() - b.hp
 	_repair_choice_steps = clampi(_repair_choice_steps, 1, maxi(1, needed))
 	_repair_all_button.text = "Починить всё: %s" % GameData.format_cost(_commands.get_repair_cost(needed))
 	_repair_all_button.disabled = affordable < needed
@@ -404,6 +418,61 @@ func _refresh_storage() -> void:
 		var check: CheckButton = _storage_checks[res_id]
 		check.text = "%s  %d/%d" % [GameData.resource_name(res_id), b.stock.get(res_id, 0), b.def.warehouse_capacity]
 		check.set_pressed_no_signal(b.accepts.get(res_id, false))
+
+
+# --- Исследования ---
+
+func _build_research() -> void:
+	_research_box = VBoxContainer.new()
+	_research_box.add_theme_constant_override("separation", 6)
+	_detail.add_child(_research_box)
+	_research_progress = Label.new()
+	_research_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_research_progress.add_theme_font_size_override("font_size", 20)
+	_research_box.add_child(_research_progress)
+	_cancel_research_button = _make_button(Vector2(360, 48), "Отменить исследование")
+	_cancel_research_button.pressed.connect(func() -> void:
+		_report(_commands.cancel_research(WorldState.PLAYER_ID, _building)))
+	_research_box.add_child(_cancel_research_button)
+	# Кнопки всех исследований создаются один раз, у здания видны только его.
+	for def: BuildingDef in GameData.get_all_buildings():
+		for r: ResearchDef in GameData.get_research_for(def.id):
+			var research_id: String = r.id
+			var button: Button = _make_button(Vector2(360, 72))
+			button.pressed.connect(func() -> void:
+				_report(_commands.start_research(WorldState.PLAYER_ID, _building, research_id)))
+			_research_box.add_child(button)
+			_research_buttons[research_id] = button
+
+
+func _refresh_research() -> void:
+	var b: Building = _building
+	var current: ResearchDef = GameData.get_research(b.research_id)
+	_research_progress.visible = current != null
+	_cancel_research_button.visible = current != null
+	if current != null:
+		var pct: int = floori(100.0 * b.research_elapsed / maxf(current.time, 0.01))
+		_research_progress.text = "Изучается: %s — %d%%" % [current.display_name, pct]
+	for research_id: String in _research_buttons:
+		var button: Button = _research_buttons[research_id]
+		var r: ResearchDef = GameData.get_research(research_id)
+		button.visible = r.building == b.def.id
+		if not button.visible:
+			continue
+		var title: String = "%s — %s" % [r.display_name, r.description]
+		if _world.has_research(WorldState.PLAYER_ID, research_id):
+			button.text = "✓ " + title
+			button.disabled = true
+			continue
+		var reason: String = _commands.check_research(WorldState.PLAYER_ID, b, research_id)
+		var line2: String = "%s, %d с" % [GameData.format_cost(r.cost), roundi(r.time)]
+		# Нехватку ресурсов видно по цене; прочие причины пишем вместо неё.
+		if b.research_id == research_id:
+			line2 = "изучается…"
+		elif reason != "" and not reason.begins_with("Не хватает"):
+			line2 = reason
+		button.text = title + "\n" + line2
+		button.disabled = reason != ""
 
 
 func _make_button(min_size: Vector2, text: String = "", font_size: int = SMALL_FONT) -> Button:

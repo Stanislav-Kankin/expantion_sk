@@ -1,0 +1,90 @@
+{
+	"_note": "Исследования (этап 8, решение автора): изучаются в зданиях развития за ресурсы и время, дают постоянный бонус всей фракции. building — где изучать; requires — что изучить раньше; requires_base_level — уровень главной базы; effects — бонусы (ключи описаны в scripts/world/faction_mods.gd). Одно здание изучает одно исследование за раз.",
+	"_todo": "TODO: баланс — все цены, время и величины бонусов черновые; список исследований — пример для начала",
+	"research": {
+		"infantry_damage_1": {
+			"name": "Закалённые пули",
+			"description": "урон пехоты +20%",
+			"building": "forge",
+			"cost": {"iron": 50, "gold": 10},
+			"time": 60,
+			"effects": {"infantry_damage_pct": 20}
+		},
+		"infantry_armor_1": {
+			"name": "Бронежилеты",
+			"description": "пехота гасит 1 урона с каждого попадания",
+			"building": "forge",
+			"cost": {"iron": 40, "gold": 10},
+			"time": 60,
+			"effects": {"infantry_armor": 1}
+		},
+		"rifle_range_1": {
+			"name": "Длинные стволы",
+			"description": "дальность стрелков +1",
+			"building": "forge",
+			"cost": {"iron": 60, "gold": 20},
+			"time": 90,
+			"requires": ["infantry_damage_1"],
+			"requires_base_level": 2,
+			"effects": {"unit_range_add:rifleman": 1}
+		},
+		"extraction_1": {
+			"name": "Инструменты",
+			"description": "добыча на 15% быстрее",
+			"building": "laboratory",
+			"cost": {"wood": 100, "stone": 50, "gold": 10},
+			"time": 60,
+			"effects": {"extraction_speed_pct": 15}
+		},
+		"defense_hp_1": {
+			"name": "Укрепления",
+			"description": "HP маяков и башен +25%",
+			"building": "laboratory",
+			"cost": {"stone": 100, "iron": 20, "gold": 10},
+			"time": 60,
+			"effects": {"defense_hp_pct": 25}
+		},
+		"power_radius_1": {
+			"name": "Провода",
+			"description": "радиус энергостанций +2",
+			"building": "laboratory",
+			"cost": {"iron": 20, "gold": 15},
+			"time": 90,
+			"requires_base_level": 2,
+			"effects": {"power_radius_add": 2}
+		},
+		"vehicle_hp_1": {
+			"name": "Броня техники",
+			"description": "HP техники +20%",
+			"building": "workshop",
+			"cost": {"iron": 40, "gold": 15},
+			"time": 60,
+			"effects": {"vehicle_hp_pct": 20}
+		},
+		"growth_1": {
+			"name": "Медицина",
+			"description": "жители прибывают на 20% быстрее",
+			"building": "library",
+			"cost": {"wood": 100, "gold": 10},
+			"time": 60,
+			"effects": {"growth_speed_pct": 20}
+		},
+		"house_limit_1": {
+			"name": "Планировка",
+			"description": "+1 к лимиту жителей дома",
+			"building": "library",
+			"cost": {"wood": 150, "stone": 100, "gold": 15},
+			"time": 90,
+			"requires_base_level": 2,
+			"effects": {"house_limit_add": 1}
+		},
+		"garbage_1": {
+			"name": "Сортировка",
+			"description": "мусора на 25% меньше",
+			"building": "library",
+			"cost": {"wood": 50, "stone": 50, "gold": 10},
+			"time": 60,
+			"effects": {"garbage_less_pct": 25}
+		}
+	}
+}

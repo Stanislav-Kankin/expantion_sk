@@ -54,10 +54,11 @@ func _draw() -> void:
 		var text_w: float = _font.get_string_size(u.def.letter, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		draw_string(_font, center + Vector2(-text_w / 2.0, size * 0.35), u.def.letter,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE)
-		if u.hp < u.def.hp:
+		var max_hp: int = u.get_max_hp()
+		if u.hp < max_hp:
 			var bar: Rect2 = Rect2(center + Vector2(-radius, -radius - 6.0), Vector2(radius * 2.0, 3.0))
 			draw_rect(bar, HP_BACK)
-			draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.hp / float(u.def.hp), bar.size.y)), HP_FRONT)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.hp / float(max_hp), bar.size.y)), HP_FRONT)
 
 
 func _draw_deploy_frame(u: Unit) -> void:

@@ -52,7 +52,8 @@ func setup(world: WorldState, economy: EconomySystem) -> void:
 
 ## Лимит жителей дома: базовый + 2 за каждый уровень главной базы выше первого (GDD).
 func get_house_limit(house: Building) -> int:
-	return house.def.housing_limit + (_world.get_main_base_level(house.owner_id) - 1) * _limit_per_base_level
+	return house.def.housing_limit + (_world.get_main_base_level(house.owner_id) - 1) * _limit_per_base_level \
+			+ roundi(FactionMods.get_value(house.owner_id, "house_limit_add"))
 
 
 ## Сводка по фракции: всего жителей, общий лимит, сколько без работы.
@@ -159,7 +160,8 @@ func _make_garbage(dt: float) -> void:
 		if cap <= 0.0 or h.garbage >= cap:
 			continue
 		var before: int = floori(h.garbage)
-		h.garbage = minf(cap, h.garbage + h.residents * dt / _garbage_interval)
+		var less: float = clampf(1.0 - FactionMods.get_value(h.owner_id, "garbage_less_pct") / 100.0, 0.0, 1.0)
+		h.garbage = minf(cap, h.garbage + h.residents * dt / _garbage_interval * less)
 		if floori(h.garbage) != before:
 			_world.notify_building_changed(h)
 
@@ -187,7 +189,7 @@ func _grow(dt: float) -> void:
 			h.growth_elapsed = 0.0
 			continue
 		h.growth_elapsed += dt
-		if h.growth_elapsed >= _growth_interval:
+		if h.growth_elapsed >= _growth_interval / FactionMods.get_factor(h.owner_id, "growth_speed_pct"):
 			h.growth_elapsed = 0.0
 			h.residents += 1
 			_world.notify_building_changed(h)

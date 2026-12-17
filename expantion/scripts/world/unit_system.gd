@@ -45,6 +45,20 @@ func setup(world: WorldState, pathfinder: Pathfinder, economy: EconomySystem) ->
 	_world.building_removed.connect(_on_building_removed)
 	_world.building_owner_changed.connect(func(b: Building, old_owner: int) -> void:
 		_refund_queue(b, old_owner))
+	_world.research_added.connect(_on_research_added)
+
+
+## Изучено исследование: техника фракции получает прибавку HP вместе с потолком.
+## research_id нужен, чтобы узнать прибавку именно этого исследования.
+func _on_research_added(owner_id: int, research_id: String) -> void:
+	var r: ResearchDef = GameData.get_research(research_id)
+	if r == null or not r.effects.has("vehicle_hp_pct"):
+		return
+	var add_share: float = r.effects["vehicle_hp_pct"] / 100.0
+	for u: Unit in _units:
+		if u.owner_id == owner_id and u.def.vehicle:
+			u.hp = clampi(u.hp + roundi(u.def.hp * add_share), 1, u.get_max_hp())
+	units_changed.emit()
 
 
 func get_units() -> Array[Unit]:
@@ -340,7 +354,7 @@ func spawn(owner_id: int, def: UnitDef, cell: Vector2i) -> Unit:
 	_next_id += 1
 	u.def = def
 	u.owner_id = owner_id
-	u.hp = def.hp
+	u.hp = u.get_max_hp()
 	u.pos = Vector2(cell)
 	_units.append(u)
 	units_changed.emit()

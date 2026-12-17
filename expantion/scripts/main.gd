@@ -32,6 +32,7 @@ var _selection: SelectionController = SelectionController.new()
 var _units_view: UnitsView = UnitsView.new()
 var _box_view: SelectionBoxView = SelectionBoxView.new()
 var _combat: CombatSystem = CombatSystem.new()
+var _research: ResearchSystem = ResearchSystem.new()
 var _shots_view: ShotsView = ShotsView.new()
 var _radius_view: RadiusView = RadiusView.new()
 ## Размер карты в сохранениях до этапа 6 (тогда он не записывался).
@@ -95,6 +96,9 @@ func _ready() -> void:
 	_combat.name = "Combat"
 	add_child(_combat)
 	_combat.setup(_world, _units)
+	_research.name = "Research"
+	add_child(_research)
+	_research.setup(_world, _economy)
 	_missions.name = "Missions"
 	add_child(_missions)
 	_missions.setup(_world, _population)

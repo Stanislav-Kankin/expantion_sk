@@ -442,7 +442,7 @@ func _describe_building(b: Building) -> String:
 		elif b.get_job_slots() > 0:
 			parts.append("работает")
 	if b.hp > 0:
-		parts.append("HP %d/%d" % [b.hp, b.def.get_level_hp(b.level)])
+		parts.append("HP %d/%d" % [b.hp, b.get_max_hp()])
 	if b.def.housing_limit > 0:
 		parts.append("жители %d/%d" % [b.residents, _population.get_house_limit(b)])
 		var block: String = _population.get_growth_block(b)
@@ -455,6 +455,10 @@ func _describe_building(b: Building) -> String:
 			parts.append("очередь найма пуста")
 		else:
 			parts.append("в очереди %d, найм %d%%" % [b.train_queue.size(), roundi(_units.get_train_progress(b) * 100.0)])
+	var research: ResearchDef = GameData.get_research(b.research_id)
+	if research != null:
+		parts.append("исследует «%s» %d%%" % [research.display_name,
+			floori(100.0 * b.research_elapsed / maxf(research.time, 0.01))])
 	if b.def.warehouse_capacity > 0:
 		var stock_parts: PackedStringArray = []
 		for res_id: String in GameData.resource_ids:
@@ -462,7 +466,7 @@ func _describe_building(b: Building) -> String:
 				stock_parts.append("%s %d" % [GameData.resource_name(res_id), b.stock[res_id]])
 		parts.append("лежит: " + (", ".join(stock_parts) if not stock_parts.is_empty() else "пусто"))
 	if b.def.power_radius > 0.0:
-		parts.append("питает радиус %s" % String.num(b.def.power_radius).replace(".", ","))
+		parts.append("питает радиус %s" % String.num(b.get_power_radius()).replace(".", ","))
 	if b.get_job_slots() > 0:
 		var slots: String = "%d" % b.get_job_slots()
 		if b.def.job_min > 1 and b.def.job_min < b.get_job_slots():

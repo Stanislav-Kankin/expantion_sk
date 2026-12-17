@@ -114,11 +114,19 @@ func _distance_to_building(from: Vector2, b: Building) -> float:
 
 # --- Юниты ---
 
+## Урон юнита за выстрел с учётом исследований фракции.
+func get_unit_damage(u: Unit) -> int:
+	if u.def.infantry:
+		return roundi(u.def.damage * FactionMods.get_factor(u.owner_id, "infantry_damage_pct"))
+	return u.def.damage
+
+
 func _unit_act(u: Unit, elapsed: float) -> void:
 	if u.def.damage <= 0:
 		return  # не боевой юнит (мобильная база)
 	u.cooldown_left = maxf(0.0, u.cooldown_left - elapsed)
-	var reach: float = u.def.attack_range
+	var reach: float = u.def.attack_range + FactionMods.get_value(u.owner_id, "unit_range_add:" + u.def.id)
+	var damage: int = get_unit_damage(u)
 	# Приказ «атаковать»: цель погибла, разрушена или перестала быть врагом — приказ снят.
 	if u.target_unit != null and (u.target_unit.dead or not _world.is_enemy(u.owner_id, u.target_unit.owner_id)):
 		u.target_unit = null
@@ -129,7 +137,7 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 	if u.target_unit != null:
 		if u.pos.distance_to(u.target_unit.pos) <= reach:
 			_units.stop(u)
-			_fire_at_unit(u.pos, u.owner_id, u.def.damage, u.target_unit, u)
+			_fire_at_unit(u.pos, u.owner_id, damage, u.target_unit, u)
 		elif not u.moving or u.goal_cell.distance_to(u.target_unit.get_cell()) > 1.5:
 			_units.chase(u, u.target_unit.get_cell(), false)  # цель ушла — догоняем
 		return
@@ -139,7 +147,7 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 		# Вражеские солдаты рядом опаснее здания — сначала отвечаем им.
 		var threat: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach)
 		if threat != null:
-			_fire_at_unit(u.pos, u.owner_id, u.def.damage, threat, u)
+			_fire_at_unit(u.pos, u.owner_id, damage, threat, u)
 			return
 		# База уже на 1 HP — пехотинец подходит вплотную, чтобы захватить.
 		if tb.def.capturable and tb.hp <= 1 and u.def.infantry:
@@ -148,7 +156,7 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 			return
 		if dist <= reach:
 			_units.stop(u)
-			_fire_at_building(u.pos, u.def.damage, tb, u)
+			_fire_at_building(u.pos, damage, tb, u)
 		elif not u.moving:
 			_units.chase_building(u, tb)
 		return
@@ -159,11 +167,11 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 		return
 	var enemy: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach)
 	if enemy != null:
-		_fire_at_unit(u.pos, u.owner_id, u.def.damage, enemy, u)
+		_fire_at_unit(u.pos, u.owner_id, damage, enemy, u)
 		return
 	var b: Building = _nearest_enemy_building(u.owner_id, u.pos, reach)
 	if b != null:
-		_fire_at_building(u.pos, u.def.damage, b, u)
+		_fire_at_building(u.pos, damage, b, u)
 
 
 # --- Маяки и башни ---
@@ -216,6 +224,9 @@ func _hold(shooter: Unit) -> void:
 
 ## attacker_id — чей выстрел (для итогов партии).
 func _hit_unit(target: Unit, damage: int, attacker_id: int) -> void:
+	# Броня пехоты из исследований снижает каждый выстрел, но не меньше чем до 1.
+	if target.def.infantry:
+		damage = maxi(1, damage - roundi(FactionMods.get_value(target.owner_id, "infantry_armor")))
 	target.hp -= damage
 	if target.hp <= 0:
 		_world.add_match_stat(target.owner_id, WorldState.STAT_UNITS_LOST)

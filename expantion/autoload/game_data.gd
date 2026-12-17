@@ -6,6 +6,7 @@ const RESOURCES_PATH: String = "res://data/resources.json"
 const DEPOSITS_PATH: String = "res://data/deposits.json"
 const JOBS_PATH: String = "res://data/job_categories.json"
 const UNITS_PATH: String = "res://data/units.json"
+const RESEARCH_PATH: String = "res://data/research.json"
 const AI_PATH: String = "res://data/ai.json"
 
 var _buildings: Dictionary[String, BuildingDef] = {}
@@ -20,6 +21,8 @@ var _deposits: Dictionary[String, DepositDef] = {}
 var job_category_ids: Array[String] = []
 var _job_category_names: Dictionary[String, String] = {}
 var _units: Dictionary[String, UnitDef] = {}
+## Исследования (этап 8): id -> ResearchDef, в порядке из файла.
+var _research: Dictionary[String, ResearchDef] = {}
 ## Уровни сложности ИИ в порядке показа.
 var difficulty_ids: Array[String] = []
 var _difficulty_names: Dictionary[String, String] = {}
@@ -57,6 +60,9 @@ func _init() -> void:
 	var units: Dictionary = _load_json(UNITS_PATH).get("units", {})
 	for unit_id: String in units:
 		_units[unit_id] = UnitDef.from_dict(unit_id, units[unit_id])
+	var research: Dictionary = _load_json(RESEARCH_PATH).get("research", {})
+	for research_id: String in research:
+		_research[research_id] = ResearchDef.from_dict(research_id, research[research_id])
 	_load_obstacles()
 	var ai: Dictionary = _load_json(AI_PATH)
 	for d: Dictionary in ai.get("difficulties", []):
@@ -116,6 +122,19 @@ func obstacle_color(obstacle_id: String) -> Color:
 func get_all_buildings() -> Array[BuildingDef]:
 	var result: Array[BuildingDef] = []
 	result.assign(_buildings.values())
+	return result
+
+
+func get_research(research_id: String) -> ResearchDef:
+	return _research.get(research_id, null)
+
+
+## Исследования, которые изучает это здание, в порядке из файла.
+func get_research_for(building_id: String) -> Array[ResearchDef]:
+	var result: Array[ResearchDef] = []
+	for r: ResearchDef in _research.values():
+		if r.building == building_id:
+			result.append(r)
 	return result
 
 
