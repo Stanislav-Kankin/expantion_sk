@@ -7,10 +7,15 @@ extends Node2D
 ## зелёная — хватает ресурсов, бледная — уровень базы позволяет, но ресурсов пока нет.
 ## Склад — столбики по ресурсам цветом ресурса: высота = сколько лежит из вместимости,
 ## деления — «ящики» по 10 единиц. Бледный фон — ресурс склад не принимает.
-## Временные обозначения — настоящая графика на этапе 8.
+## Есть картинка (sprite в данных) — рисуется она на светлой подложке цвета владельца, без буквы;
+## нет — прежний цветной квадрат с буквой.
 
 const INSET: float = 3.0
 const SITE_ALPHA: float = 0.35
+## Стройка с картинкой — картинка полупрозрачная (видно, что ещё не готово).
+const SITE_SPRITE_ALPHA: float = 0.45
+## Подложка цвета владельца под картинкой здания.
+const PLATE_ALPHA: float = 0.3
 const BAR_HEIGHT: float = 4.0
 const DELIVERY_COLOR: Color = Color(1.0, 0.8, 0.2)
 const BUILD_COLOR: Color = Color(0.3, 0.9, 0.3)
@@ -28,6 +33,7 @@ var _cell_size: float = 32.0
 func setup(world: WorldState, cell_size: int) -> void:
 	_world = world
 	_cell_size = cell_size
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var redraw: Callable = func(_b: Building) -> void: queue_redraw()
 	_world.building_added.connect(redraw)
 	_world.building_changed.connect(redraw)
@@ -45,14 +51,24 @@ func _draw() -> void:
 	for b: Building in _world.get_buildings():
 		var rect: Rect2 = Rect2(Vector2(b.cell) * _cell_size, Vector2(b.get_size()) * _cell_size).grow(-INSET)
 		var alpha: float = 1.0 if b.constructed else SITE_ALPHA
-		draw_rect(rect, Color(b.def.color, alpha))
-		draw_rect(rect, FactionColors.get_color(b.owner_id), false, 2.0)
-		var baseline: Vector2 = Vector2(rect.position.x, rect.get_center().y + font_size * 0.35)
+		var owner_color: Color = FactionColors.get_color(b.owner_id)
+		var texture: Texture2D = SpriteCache.get_texture(b.def.sprite)
 		var is_wh: bool = b.constructed and b.def.warehouse_capacity > 0
-		if is_wh:
-			baseline.y = rect.position.y + font_size * 0.95  # у склада буква сверху, ниже — столбики
-			_draw_stock(rect, b, font_size)
-		draw_string(font, baseline, b.def.letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color(0.1, 0.1, 0.1, alpha))
+		if texture != null:
+			# Подложка цвета владельца — чьё здание, видно и на картинке.
+			draw_rect(rect, Color(owner_color, PLATE_ALPHA * alpha))
+			SpriteCache.draw_fitted(self, texture, rect.grow(-1.0), Color(1, 1, 1, alpha if b.constructed else SITE_SPRITE_ALPHA))
+			draw_rect(rect, owner_color, false, 2.0)
+			if is_wh:
+				_draw_stock(rect, b, font_size)
+		else:
+			draw_rect(rect, Color(b.def.color, alpha))
+			draw_rect(rect, owner_color, false, 2.0)
+			var baseline: Vector2 = Vector2(rect.position.x, rect.get_center().y + font_size * 0.35)
+			if is_wh:
+				baseline.y = rect.position.y + font_size * 0.95  # у склада буква сверху, ниже — столбики
+				_draw_stock(rect, b, font_size)
+			draw_string(font, baseline, b.def.letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color(0.1, 0.1, 0.1, alpha))
 		if not b.constructed:
 			_draw_progress(rect, b)
 			if b.urgent and b.owner_id == WorldState.PLAYER_ID:

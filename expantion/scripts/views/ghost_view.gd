@@ -17,6 +17,7 @@ func setup(build: BuildController, cell_size: int) -> void:
 	_cell_size = cell_size
 	_build.ghost_changed.connect(queue_redraw)
 	_build.state_changed.connect(queue_redraw)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _draw() -> void:
@@ -31,6 +32,9 @@ func _draw() -> void:
 	var size: Vector2i = _build.get_ghost_size()
 	var rect: Rect2 = Rect2(Vector2(origin) * _cell_size, Vector2(size) * _cell_size)
 	draw_rect(rect, color)
+	var texture: Texture2D = SpriteCache.get_texture(def.sprite)
+	if texture != null:
+		SpriteCache.draw_fitted(self, texture, rect.grow(-2.0), Color(1, 1, 1, 0.75))
 	draw_rect(rect, Color(color, 1.0), false, 2.0)
 	var center: Vector2 = (Building.footprint_center(size, origin) + Vector2(0.5, 0.5)) * _cell_size
 	if def.territory_radius > 0.0:

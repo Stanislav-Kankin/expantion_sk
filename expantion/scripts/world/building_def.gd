@@ -6,6 +6,8 @@ extends RefCounted
 var id: String = ""
 var display_name: String = ""
 var letter: String = ""
+## Картинка здания (этап 8, графика). Пусто — рисуется цветной квадрат с буквой.
+var sprite: String = ""
 var size: Vector2i = Vector2i.ONE
 var territory_radius: float = 0.0
 var cost: Dictionary[String, int] = {}
@@ -180,6 +182,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.id = def_id
 	def.display_name = str(d.get("name", def_id))
 	def.letter = str(d.get("letter", "?"))
+	def.sprite = str(d.get("sprite", ""))
 	var s: Array = d.get("size", [1, 1])
 	def.size = Vector2i(int(s[0]), int(s[1]))
 	def.territory_radius = float(d.get("territory_radius", 0))
