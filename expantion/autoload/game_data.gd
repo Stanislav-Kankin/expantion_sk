@@ -62,6 +62,13 @@ func get_buildable() -> Array[BuildingDef]:
 	return result
 
 
+## Все здания (в порядке из файла), включая те, что нельзя строить (база).
+func get_all_buildings() -> Array[BuildingDef]:
+	var result: Array[BuildingDef] = []
+	result.assign(_buildings.values())
+	return result
+
+
 func get_unit(unit_id: String) -> UnitDef:
 	if not _units.has(unit_id):
 		push_error("Нет юнита в данных: %s" % unit_id)

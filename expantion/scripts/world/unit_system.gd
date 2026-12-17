@@ -48,10 +48,11 @@ func get_army_limit(owner_id: int) -> int:
 	return limit
 
 
+## Сколько юнитов армии (без машин вроде мобильной базы).
 func get_army_size(owner_id: int) -> int:
 	var n: int = 0
 	for u: Unit in _units:
-		if u.owner_id == owner_id:
+		if u.owner_id == owner_id and u.def.army:
 			n += 1
 	return n
 
@@ -61,7 +62,9 @@ func get_queued(owner_id: int) -> int:
 	var n: int = 0
 	for b: Building in _barracks:
 		if b.owner_id == owner_id:
-			n += b.train_queue.size()
+			for unit_id: String in b.train_queue:
+				if GameData.get_unit(unit_id).army:
+					n += 1
 	return n
 
 
@@ -71,7 +74,7 @@ func check_train(owner_id: int, b: Building, unit_id: String) -> String:
 		return "Здесь нельзя нанимать"
 	if not b.def.trains.has(unit_id):
 		return "Здесь такого не нанимают"
-	if get_army_size(owner_id) + get_queued(owner_id) >= get_army_limit(owner_id):
+	if GameData.get_unit(unit_id).army and get_army_size(owner_id) + get_queued(owner_id) >= get_army_limit(owner_id):
 		return "Армия заполнена: нужны ещё казармы"
 	return ""
 
@@ -103,9 +106,11 @@ func get_train_progress(b: Building) -> float:
 	return clampf(b.train_elapsed / def.train_time, 0.0, 1.0) if def.train_time > 0.0 else 1.0
 
 
-## Нанимает, только пока на месте оба рабочих (ровно 2) и есть энергия.
+## Нанимает, только пока на месте рабочие (казарма — ровно 2) и есть энергия.
+## Если у здания рабочие — не операторы найма (у базы это носильщики), рабочие для найма не нужны.
 func can_train_now(b: Building) -> bool:
-	return b.constructed and _economy.has_operator_on_duty(b) and (not b.def.needs_power or b.powered)
+	var staffed: bool = Worker.kind_for(b.def) != Worker.Kind.OPERATOR or _economy.has_operator_on_duty(b)
+	return b.constructed and staffed and (not b.def.needs_power or b.powered)
 
 
 # --- Приказы ---

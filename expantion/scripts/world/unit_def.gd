@@ -17,6 +17,12 @@ var train_time: float = 10.0
 var cost: Dictionary[String, int] = {}
 ## Пехота — может захватывать базы.
 var infantry: bool = false
+## Входит в армию (лимит казарм). Мобильная база — нет.
+var army: bool = true
+## Машина: рисуется квадратом.
+var vehicle: bool = false
+## Разворачивается в базу (мобильная база).
+var deploys: bool = false
 
 
 static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
@@ -34,4 +40,7 @@ static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
 	for res_id: String in raw_cost:
 		def.cost[res_id] = int(raw_cost[res_id])
 	def.infantry = bool(d.get("infantry", false))
+	def.army = bool(d.get("army", true))
+	def.vehicle = bool(d.get("vehicle", false))
+	def.deploys = bool(d.get("deploys", false))
 	return def

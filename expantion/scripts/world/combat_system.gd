@@ -115,6 +115,8 @@ func _distance_to_building(from: Vector2, b: Building) -> float:
 # --- Юниты ---
 
 func _unit_act(u: Unit, elapsed: float) -> void:
+	if u.def.damage <= 0:
+		return  # не боевой юнит (мобильная база)
 	u.cooldown_left = maxf(0.0, u.cooldown_left - elapsed)
 	var reach: float = u.def.attack_range
 	# Приказ «атаковать»: цель погибла, разрушена или перестала быть врагом — приказ снят.

@@ -340,7 +340,7 @@ func _build_train() -> void:
 	_train_box.add_theme_constant_override("separation", 6)
 	_detail.add_child(_train_box)
 	var unit_ids: Array[String] = []
-	for def: BuildingDef in GameData.get_buildable():
+	for def: BuildingDef in GameData.get_all_buildings():
 		for unit_id: String in def.trains:
 			if not unit_ids.has(unit_id):
 				unit_ids.append(unit_id)
@@ -361,7 +361,8 @@ func _refresh_train() -> void:
 		var button: Button = _train_buttons[unit_id]
 		button.visible = _building.def.trains.has(unit_id)
 		var def: UnitDef = GameData.get_unit(unit_id)
-		button.text = "Нанять: %s (в очереди %d)\n%s" % [def.display_name, _building.train_queue.size(),
+		button.text = "%s: %s (в очереди %d)\n%s" % ["Нанять" if def.army else "Изготовить", def.display_name,
+			_building.train_queue.size(),
 			GameData.format_cost(def.cost)]
 		button.disabled = _commands.check_train_unit(WorldState.PLAYER_ID, _building, unit_id) != ""
 	_cancel_train_button.visible = not _building.train_queue.is_empty()
