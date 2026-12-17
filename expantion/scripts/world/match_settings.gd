@@ -20,6 +20,10 @@ class Faction:
 
 var mode: String = MODE_SANDBOX
 var factions: Array[Faction] = []
+## Размер карты новой партии (клеток по стороне); 0 — из конфига. Для справки хранится и в сохранении.
+var map_size: int = 0
+## Стартовые ресурсы: id варианта из game_config survival/start_resources («мало», «обычно», «много»).
+var start_resources: String = ""
 
 
 ## Песочница: только игрок, врагов нет (GDD).
@@ -64,7 +68,7 @@ func to_dict() -> Dictionary:
 	for f: Faction in factions:
 		list.append({"id": f.id, "team": f.team, "color": f.color.to_html(false), "ai": f.ai,
 			"difficulty": f.difficulty})
-	return {"mode": mode, "factions": list}
+	return {"mode": mode, "factions": list, "map_size": map_size, "start_resources": start_resources}
 
 
 ## Из сохранения. Пустой словарь (сохранение до этапа 7) — песочница с одним игроком;
@@ -74,6 +78,8 @@ static func from_dict(data: Dictionary, player_color: Color) -> MatchSettings:
 		return sandbox(player_color)
 	var s: MatchSettings = MatchSettings.new()
 	s.mode = str(data.get("mode", MODE_SANDBOX))
+	s.map_size = int(data.get("map_size", 0))
+	s.start_resources = str(data.get("start_resources", ""))
 	for fd: Dictionary in data.get("factions", []):
 		s.add_faction(int(fd["id"]), int(fd.get("team", fd["id"])),
 			Color.from_string(str(fd.get("color", "ffffff")), Color.WHITE),

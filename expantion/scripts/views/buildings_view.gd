@@ -5,6 +5,8 @@ extends Node2D
 ## Красный «!» — у здания есть проблемы (нет рабочих, энергии, мусор...), причина видна по тапу.
 ## Уровень — точки внизу слева (со 2-го уровня). Стрелка вверх слева сверху — можно улучшить:
 ## зелёная — хватает ресурсов, бледная — уровень базы позволяет, но ресурсов пока нет.
+## Склад — столбики по ресурсам цветом ресурса: высота = сколько лежит из вместимости,
+## деления — «ящики» по 10 единиц. Бледный фон — ресурс склад не принимает.
 ## Временные обозначения — настоящая графика на этапе 8.
 
 const INSET: float = 3.0
@@ -16,6 +18,8 @@ const WARNING_COLOR: Color = Color(1.0, 0.2, 0.2)
 const LEVEL_COLOR: Color = Color(1.0, 0.85, 0.2)
 const UPGRADE_READY_COLOR: Color = Color(0.3, 1.0, 0.35)
 const UPGRADE_WAIT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.55)
+## Одно деление столбика склада — столько единиц ресурса.
+const STOCK_CRATE: int = 10
 
 var _world: WorldState
 var _cell_size: float = 32.0
@@ -44,6 +48,10 @@ func _draw() -> void:
 		draw_rect(rect, Color(b.def.color, alpha))
 		draw_rect(rect, FactionColors.get_color(b.owner_id), false, 2.0)
 		var baseline: Vector2 = Vector2(rect.position.x, rect.get_center().y + font_size * 0.35)
+		var is_wh: bool = b.constructed and b.def.warehouse_capacity > 0
+		if is_wh:
+			baseline.y = rect.position.y + font_size * 0.95  # у склада буква сверху, ниже — столбики
+			_draw_stock(rect, b, font_size)
 		draw_string(font, baseline, b.def.letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color(0.1, 0.1, 0.1, alpha))
 		if not b.constructed:
 			_draw_progress(rect, b)
@@ -69,6 +77,37 @@ func _draw() -> void:
 		# «!» — проблемы только у своих зданий (у чужих их не видно).
 		if b.constructed and b.owner_id == WorldState.PLAYER_ID and not b.get_problems().is_empty():
 			draw_string(font, rect.position + Vector2(rect.size.x - 6, 12), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WARNING_COLOR)
+
+
+## Столбики запаса склада: по одному на ресурс, снизу вверх.
+func _draw_stock(rect: Rect2, b: Building, font_size: int) -> void:
+	var area: Rect2 = rect.grow(-4.0)
+	var top_pad: float = font_size * 1.1
+	area.position.y += top_pad
+	area.size.y -= top_pad + 3.0
+	var ids: Array[String] = GameData.resource_ids
+	if area.size.y <= 4.0 or ids.is_empty():
+		return
+	var gap: float = 2.0
+	var col_w: float = (area.size.x - gap * (ids.size() - 1)) / ids.size()
+	var cap: float = maxf(float(b.def.warehouse_capacity), 1.0)
+	for i: int in ids.size():
+		var res_id: String = ids[i]
+		var col: Rect2 = Rect2(area.position.x + i * (col_w + gap), area.position.y, col_w, area.size.y)
+		var accepted: bool = b.accepts.get(res_id, false)
+		draw_rect(col, Color(0, 0, 0, 0.45 if accepted else 0.15))
+		var amount: int = b.stock.get(res_id, 0)
+		if amount > 0:
+			var h: float = col.size.y * minf(amount / cap, 1.0)
+			draw_rect(Rect2(col.position.x, col.end.y - h, col.size.x, h), GameData.resource_color(res_id))
+			# Деления-«ящики»: видно, сколько примерно лежит.
+			var crate_h: float = col.size.y * STOCK_CRATE / cap
+			var y: float = col.end.y - crate_h
+			while y > col.end.y - h + 0.5:
+				draw_line(Vector2(col.position.x, y), Vector2(col.end.x, y), Color(0, 0, 0, 0.5), 1.0)
+				y -= crate_h
+		if accepted:
+			draw_rect(col, Color(1, 1, 1, 0.35), false, 1.0)
 
 
 func _draw_progress(rect: Rect2, b: Building) -> void:

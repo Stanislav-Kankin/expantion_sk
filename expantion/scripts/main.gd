@@ -50,7 +50,6 @@ func _ready() -> void:
 		# Размер карты — из сохранения; в старых сохранениях его нет, тогда были 128×128.
 		var map_size: Dictionary = save.get("map", {"width": OLD_MAP_SIZE, "height": OLD_MAP_SIZE})
 		_map.set_size(int(map_size["width"]), int(map_size["height"]))
-	_world.setup(_map.width, _map.height)
 	# Настройки партии: из сохранения или из меню (null — песочница с одним игроком).
 	FactionColors.setup(Config.get_value("factions/colors", []), null)
 	var player_color: Color = FactionColors.palette_color(WorldState.PLAYER_ID)
@@ -58,9 +57,12 @@ func _ready() -> void:
 		_match = MatchSettings.from_dict(save.get("match", {}), player_color)
 	elif GameSession.new_game_settings != null:
 		_match = GameSession.new_game_settings
+		if _match.map_size > 0:
+			_map.set_size(_match.map_size, _match.map_size)
 	else:
 		_match = MatchSettings.sandbox(player_color)
 	GameSession.new_game_settings = null
+	_world.setup(_map.width, _map.height)
 	_world.match_settings = _match
 	FactionColors.set_match(_match)
 	if save.is_empty():
@@ -89,6 +91,9 @@ func _ready() -> void:
 	_missions.name = "Missions"
 	add_child(_missions)
 	_missions.setup(_world, _population)
+	# Миссии — только в песочнице (GDD). В выживании узел выключен: _process не вызывается.
+	if _match.mode != MatchSettings.MODE_SANDBOX:
+		_missions.process_mode = Node.PROCESS_MODE_DISABLED
 	_territory_view.setup(_world, _map.cell_size)
 	_buildings_view.setup(_world, _map.cell_size)
 	_ghost_view.setup(_build, _map.cell_size)
@@ -107,7 +112,8 @@ func _ready() -> void:
 	_radius_view.setup(_world, _map.cell_size)
 	_camera.setup(_map.get_bounds())
 	_hud.setup(_world, _build, _commands, _economy, _population)
-	_hud.set_missions(_missions)
+	if _match.mode == MatchSettings.MODE_SANDBOX:
+		_hud.set_missions(_missions)
 	_hud.set_army(_units, _selection, _input, _camera, _map.cell_size)
 	_hud.menu_requested.connect(_game_menu.open)
 	_world.main_base_changed.connect(_on_main_base_changed)
@@ -157,8 +163,9 @@ func _generate_map() -> void:
 func _setup_start() -> void:
 	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
 	var start_resources: Dictionary = Config.get_value("start/resources", {})
+	var factor: float = _start_resources_factor()
 	for res_id: String in start_resources:
-		store.add(res_id, int(start_resources[res_id]))
+		store.add(res_id, ceili(int(start_resources[res_id]) * factor))
 	var center: Vector2i = _start_cell()
 	var base_def: BuildingDef = GameData.get_building("base")
 	@warning_ignore("integer_division")
@@ -175,6 +182,14 @@ func _setup_start() -> void:
 		houses[i % houses.size()].residents += 1
 	_camera.position = _map.cell_to_world(center)
 
+
+
+## Множитель стартовых ресурсов по выбранному варианту («мало», «обычно», «много»). В песочнице — 1.
+func _start_resources_factor() -> float:
+	for opt: Dictionary in Config.get_value("survival/start_resources", []):
+		if str(opt["id"]) == _match.start_resources:
+			return float(opt["factor"])
+	return 1.0
 
 
 # --- Главная база и поражение ---

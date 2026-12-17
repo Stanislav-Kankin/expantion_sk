@@ -6,6 +6,7 @@ const RESOURCES_PATH: String = "res://data/resources.json"
 const DEPOSITS_PATH: String = "res://data/deposits.json"
 const JOBS_PATH: String = "res://data/job_categories.json"
 const UNITS_PATH: String = "res://data/units.json"
+const AI_PATH: String = "res://data/ai.json"
 
 var _buildings: Dictionary[String, BuildingDef] = {}
 ## id ресурсов в порядке показа в интерфейсе.
@@ -19,6 +20,10 @@ var _deposits: Dictionary[String, DepositDef] = {}
 var job_category_ids: Array[String] = []
 var _job_category_names: Dictionary[String, String] = {}
 var _units: Dictionary[String, UnitDef] = {}
+## Уровни сложности ИИ в порядке показа.
+var difficulty_ids: Array[String] = []
+var _difficulty_names: Dictionary[String, String] = {}
+var default_difficulty: String = ""
 
 
 func _init() -> void:
@@ -45,6 +50,11 @@ func _init() -> void:
 	for unit_id: String in units:
 		_units[unit_id] = UnitDef.from_dict(unit_id, units[unit_id])
 	_load_obstacles()
+	var ai: Dictionary = _load_json(AI_PATH)
+	for d: Dictionary in ai.get("difficulties", []):
+		difficulty_ids.append(str(d["id"]))
+		_difficulty_names[str(d["id"])] = str(d["name"])
+	default_difficulty = str(ai.get("default_difficulty", difficulty_ids[0] if not difficulty_ids.is_empty() else ""))
 
 
 func get_building(def_id: String) -> BuildingDef:
@@ -105,6 +115,10 @@ func get_deposit(dep_id: String) -> DepositDef:
 
 func job_category_name(cat_id: String) -> String:
 	return _job_category_names.get(cat_id, cat_id)
+
+
+func difficulty_name(diff_id: String) -> String:
+	return _difficulty_names.get(diff_id, diff_id)
 
 
 func resource_name(res_id: String) -> String:

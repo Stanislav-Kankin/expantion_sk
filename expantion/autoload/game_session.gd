@@ -18,6 +18,14 @@ func start_new_game() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
+## Новая партия выживания с настройками с экрана «Выживание».
+func start_survival(settings: MatchSettings, map_seed: int) -> void:
+	pending_load = {}
+	new_game_settings = settings
+	new_game_seed = map_seed
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
 ## false — слот пуст или файл битый.
 func start_load(slot: String) -> bool:
 	var data: Dictionary = SaveGame.read(slot)
