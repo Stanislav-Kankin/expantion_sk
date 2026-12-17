@@ -36,6 +36,8 @@ const OLD_MAP_SIZE: int = 128
 var _seed: int = 0
 var _autosave_interval: float = 300.0
 var _autosave_elapsed: float = 0.0
+## Поражение уже показано.
+var _defeated: bool = false
 
 
 func _ready() -> void:
@@ -94,6 +96,9 @@ func _ready() -> void:
 	_hud.set_missions(_missions)
 	_hud.set_army(_units, _selection, _input, _camera, _map.cell_size)
 	_hud.menu_requested.connect(_game_menu.open)
+	_world.main_base_changed.connect(_on_main_base_changed)
+	_units.unit_removed.connect(func(_u: Unit) -> void: _check_defeat())
+	_world.building_removed.connect(func(_b: Building) -> void: _check_defeat())
 	_hud.building_selected.connect(_radius_view.show_for)
 	add_child(_game_menu)
 	_game_menu.save_requested.connect(_save_to)
@@ -179,6 +184,33 @@ func _setup_enemy() -> void:
 	var guard: UnitDef = GameData.get_unit(str(Config.get_value("enemy/guard_unit", "rifleman")))
 	for offset: Array in Config.get_value("enemy/guards", []):
 		_units.spawn(owner_id, guard, center + Vector2i(int(offset[0]), int(offset[1])))
+
+
+# --- Главная база и поражение ---
+
+## GDD: если главная база погибла, главной становится следующая по времени постройки.
+func _on_main_base_changed(owner_id: int, _old_main: Building, new_main: Building) -> void:
+	if owner_id != WorldState.PLAYER_ID:
+		return
+	if new_main != null:
+		EventBus.message_shown.emit("Главная база потеряна. Главная теперь — база ур. %d" % new_main.level)
+	_check_defeat()
+
+
+## Поражение: не осталось ни баз, ни распаковок, ни мобильных баз.
+## TODO: полноценный экран итогов и условия победы — этап 7 (режим выживания).
+func _check_defeat() -> void:
+	if _defeated or _world.get_storage(WorldState.PLAYER_ID) != null:
+		return
+	for b: Building in _world.get_sites():
+		if b.owner_id == WorldState.PLAYER_ID and b.unpacking:
+			return
+	for u: Unit in _units.get_units():
+		if u.owner_id == WorldState.PLAYER_ID and u.def.deploys and not u.dead:
+			return
+	_defeated = true
+	GameTime.set_paused(true)
+	_hud.show_defeat()
 
 
 # --- Сохранение и загрузка ---

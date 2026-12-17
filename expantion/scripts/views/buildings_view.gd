@@ -60,6 +60,8 @@ func _draw() -> void:
 			draw_rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * b.hp / float(max_hp), hp_bar.size.y)), Color(0.3, 0.9, 0.3))
 		if b.constructed and b.level > 1:
 			_draw_level(rect, b.level)
+		if b.def.is_storage and b.constructed and _world.get_storage(b.owner_id) == b:
+			_draw_crown(rect)
 		if b.constructed and b.owner_id == WorldState.PLAYER_ID:
 			var state: int = _upgrade_state(b)
 			if state > 0:
@@ -76,6 +78,16 @@ func _draw_progress(rect: Rect2, b: Building) -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.get_build_progress(), bar.size.y)), BUILD_COLOR)
 	else:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.get_delivery_progress(), bar.size.y)), DELIVERY_COLOR)
+
+
+## Корона над главной базой (временный значок до графики этапа 8).
+func _draw_crown(rect: Rect2) -> void:
+	var c: Vector2 = Vector2(rect.get_center().x, rect.position.y + 4.0)
+	var pts: PackedVector2Array = PackedVector2Array([
+		c + Vector2(-9, 7), c + Vector2(-9, -1), c + Vector2(-4.5, 3), c + Vector2(0, -4),
+		c + Vector2(4.5, 3), c + Vector2(9, -1), c + Vector2(9, 7)])
+	draw_colored_polygon(pts, LEVEL_COLOR)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0, 0, 0, 0.8), 1.5)
 
 
 ## Точки уровня внизу слева: по одной на уровень.

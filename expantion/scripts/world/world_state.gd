@@ -16,6 +16,8 @@ signal building_completed(building: Building)
 signal building_owner_changed(building: Building, old_owner: int)
 ## Здание убрано с карты (снесено или разрушено). Объект ещё жив — можно прочитать поля.
 signal building_removed(building: Building)
+## Главная база фракции сменилась (прежняя потеряна). new_main == null — баз не осталось.
+signal main_base_changed(owner_id: int, old_main: Building, new_main: Building)
 signal territory_changed
 ## Фракция начала или перестала голодать.
 signal hunger_changed(owner_id: int)
@@ -458,6 +460,7 @@ func damage_building(b: Building, amount: int) -> bool:
 
 ## Передать здания другой фракции (захват). Территория пересчитывается один раз в конце.
 func transfer_buildings(list: Array[Building], new_owner: int) -> void:
+	var mains_before: Dictionary = _snapshot_mains()
 	for b: Building in list:
 		var old_owner: int = b.owner_id
 		if old_owner == new_owner:
@@ -485,6 +488,25 @@ func transfer_buildings(list: Array[Building], new_owner: int) -> void:
 		building_owner_changed.emit(b, old_owner)
 		building_changed.emit(b)
 	_rebuild_territory()
+	_emit_main_changes(mains_before)
+
+
+## Главные базы фракций сейчас: owner_id -> Building.
+func _snapshot_mains() -> Dictionary:
+	var result: Dictionary = {}
+	for owner_id: int in _storages:
+		result[owner_id] = get_storage(owner_id)
+	return result
+
+
+## Главная база сменилась, только если прежняя главная пропала (не когда появилась первая).
+## Новая главная — следующая по времени постройки (порядок в _storages).
+func _emit_main_changes(before: Dictionary) -> void:
+	for owner_id: int in before:
+		var old_main: Building = before[owner_id]
+		var new_main: Building = get_storage(owner_id)
+		if old_main != null and old_main != new_main:
+			main_base_changed.emit(owner_id, old_main, new_main)
 
 
 ## Убрать здание: освободить клетки, снять со складов и строек, пересчитать территорию.
@@ -492,6 +514,7 @@ func transfer_buildings(list: Array[Building], new_owner: int) -> void:
 func remove_building(b: Building) -> void:
 	if not has_building(b):
 		return
+	var mains_before: Dictionary = _snapshot_mains()
 	_buildings.erase(b.id)
 	_sites.erase(b)
 	_upgrading.erase(b)
@@ -506,6 +529,7 @@ func remove_building(b: Building) -> void:
 	if b.constructed and b.def.territory_radius > 0.0:
 		_rebuild_territory()
 	building_removed.emit(b)
+	_emit_main_changes(mains_before)
 
 
 ## Территория заново из всех готовых зданий в порядке постройки (id) —
@@ -569,7 +593,16 @@ func save_state() -> Dictionary:
 	var hungry: Dictionary = {}
 	for owner_id: int in _hungry:
 		hungry[str(owner_id)] = _hungry[owner_id]
-	return {"buildings": buildings, "stores": stores, "priorities": priorities, "hungry": hungry}
+	# Порядок баз (по времени постройки или захвата): первая — главная. id не годится —
+	# захваченная база старше по id, чем колония, построенная раньше захвата.
+	var storage_order: Dictionary = {}
+	for owner_id: int in _storages:
+		var ids_order: Array = []
+		for b: Building in _storages[owner_id]:
+			ids_order.append(b.id)
+		storage_order[str(owner_id)] = ids_order
+	return {"buildings": buildings, "stores": stores, "priorities": priorities, "hungry": hungry,
+		"storage_order": storage_order}
 
 
 ## Восстановить мир. Здания ставятся обычным путём (с сигналами — системы сами их подхватят),
@@ -620,6 +653,17 @@ func load_state(data: Dictionary) -> Dictionary:
 		for res_id: String in amounts:
 			store.add(res_id, int(amounts[res_id]) - store.get_amount(res_id))
 	_loading = false
+	var storage_order: Dictionary = data.get("storage_order", {})
+	for key: String in storage_order:
+		var ordered: Array = []
+		for old_id: Variant in storage_order[key]:
+			var b: Building = id_map.get(int(old_id))
+			if b != null and _storages.get(b.owner_id, []).has(b):
+				ordered.append(b)
+		for b: Building in _storages.get(int(key), []):
+			if not ordered.has(b):
+				ordered.append(b)  # на всякий случай: база, которой нет в списке, — в конец
+		_storages[int(key)] = ordered
 	for owner_id: int in _warehouses:
 		_clamp_warehouses(owner_id)
 	var priorities: Dictionary = data.get("priorities", {})

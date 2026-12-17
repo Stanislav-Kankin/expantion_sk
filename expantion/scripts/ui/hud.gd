@@ -391,6 +391,8 @@ func _describe_building(b: Building) -> String:
 		return "%s — строится: %d%%" % [name_text, roundi(b.get_build_progress() * 100.0)]
 	if b.def.get_max_level() > 1:
 		name_text += " ур. %d" % b.level
+	if b.def.is_storage and _world.get_storage(b.owner_id) == b:
+		name_text += " (главная)"
 	var parts: PackedStringArray = b.get_problems()
 	if b.repair_hp_left > 0:
 		parts.append("ремонт: ещё +%d HP" % b.repair_hp_left)
@@ -432,6 +434,43 @@ func _describe_building(b: Building) -> String:
 	if parts.is_empty():
 		return name_text
 	return "%s — %s" % [name_text, ", ".join(parts)]
+
+
+## Поражение: окно по центру. Игра на паузе; можно выйти в меню или смотреть дальше.
+func show_defeat() -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.3, 0.22, 0.2, 0.97)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(24)
+	style.set_border_width_all(2)
+	style.border_color = Color(1.0, 0.4, 0.35)
+	_toast.visible = false
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	var title: Label = Label.new()
+	title.text = "Поражение"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
+	box.add_child(title)
+	var text: Label = Label.new()
+	text.text = "Все базы потеряны"
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.add_theme_font_size_override("font_size", 22)
+	box.add_child(text)
+	var to_menu: Button = _make_button("В главное меню", Vector2(280, 64), SMALL_FONT_SIZE)
+	to_menu.pressed.connect(GameSession.go_to_main_menu)
+	box.add_child(to_menu)
+	var watch: Button = _make_button("Смотреть дальше", Vector2(280, 64), SMALL_FONT_SIZE)
+	watch.pressed.connect(panel.queue_free)
+	box.add_child(watch)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 
 ## Всплывающее сообщение: показать и плавно скрыть. Tween — анимация свойства во времени.

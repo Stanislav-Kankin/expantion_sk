@@ -35,6 +35,8 @@ func setup(world: WorldState, economy: EconomySystem) -> void:
 		changed.emit())
 	_world.building_completed.connect(_on_building_completed)
 	_world.building_removed.connect(_on_building_removed)
+	# Новая главная база — другой уровень, а значит другой лимит жителей.
+	_world.main_base_changed.connect(func(_o: int, _a: Building, _b: Building) -> void: changed.emit())
 	_world.building_owner_changed.connect(func(_b: Building, _old: int) -> void:
 		_assign_timer = 0.0
 		changed.emit())
