@@ -16,6 +16,9 @@ const FORMATION_SEARCH_LIMIT: int = 400
 var _world: WorldState
 var _pathfinder: Pathfinder
 var _economy: EconomySystem
+var _population: PopulationSystem = null
+## Надпись у казармы, когда солдат готов, а свободного жителя нет.
+const NO_RESIDENTS: String = "нет свободных жителей"
 var _units: Array[Unit] = []
 var _next_id: int = 1
 ## Готовые здания, где нанимают юнитов (казармы).
@@ -25,6 +28,11 @@ var _unpack_time: float = 240.0
 var _unpack_buildings: Array = []
 ## Насколько далеко от задуманного места искать клетку для здания колонии.
 const UNPACK_SEARCH_RADIUS: int = 5
+
+
+## Жители: солдат армии — это житель, он уходит из дома, когда готов.
+func set_population(population: PopulationSystem) -> void:
+	_population = population
 
 
 func setup(world: WorldState, pathfinder: Pathfinder, economy: EconomySystem) -> void:
@@ -100,6 +108,7 @@ func dequeue_last(b: Building) -> String:
 	var unit_id: String = b.train_queue.pop_back()
 	if b.train_queue.is_empty():
 		b.train_elapsed = 0.0
+		_set_train_status(b, "")
 	_world.notify_building_changed(b)
 	units_changed.emit()
 	return unit_id
@@ -301,12 +310,24 @@ func _update_training(dt: float) -> void:
 		var def: UnitDef = GameData.get_unit(b.train_queue[0])
 		b.train_elapsed += dt
 		if b.train_elapsed >= def.train_time:
+			b.train_elapsed = def.train_time
 			var cell: Vector2i = _find_spawn_cell(b)
 			if cell == Vector2i(-1, -1):
 				continue  # вокруг всё занято — подождём
+			# Солдат армии — это свободный житель. Нет свободных — найм ждёт.
+			if def.army and _population != null and not _population.take_idle_resident(b.owner_id):
+				_set_train_status(b, NO_RESIDENTS)
+				continue
+			_set_train_status(b, "")
 			b.train_queue.pop_front()
 			b.train_elapsed = 0.0
 			spawn(b.owner_id, def, cell)
+		_world.notify_building_changed(b)
+
+
+func _set_train_status(b: Building, text: String) -> void:
+	if b.status != text:
+		b.status = text
 		_world.notify_building_changed(b)
 
 

@@ -15,6 +15,11 @@ var _world: WorldState
 var _economy: EconomySystem
 var _growth_interval: float = 60.0
 var _limit_per_base_level: int = 2
+## Порог свободных рук, после которого дома не растут: max(ceil(доля × жители), минимум).
+var _idle_growth_share: float = 0.1
+var _idle_growth_min: int = 4
+## Фракции, у которых сейчас хватает свободных рук (пересчёт перед ростом).
+var _enough_idle: Dictionary[int, bool] = {}
 var _eat_interval: float = 60.0
 var _garbage_interval: float = 45.0
 ## Сколько пищи фракция «должна» съесть (копится дробно, списывается целыми).
@@ -28,6 +33,8 @@ func setup(world: WorldState, economy: EconomySystem) -> void:
 	_economy = economy
 	_growth_interval = Config.get_float("population/growth_interval", _growth_interval)
 	_limit_per_base_level = Config.get_int("population/limit_per_base_level", _limit_per_base_level)
+	_idle_growth_share = Config.get_float("population/idle_growth_share", _idle_growth_share)
+	_idle_growth_min = Config.get_int("population/idle_growth_min", _idle_growth_min)
 	_eat_interval = Config.get_float("food/eat_interval", _eat_interval)
 	_garbage_interval = Config.get_float("garbage/per_resident_interval", _garbage_interval)
 	_world.building_upgraded.connect(func(_b: Building) -> void:
@@ -61,6 +68,39 @@ func get_stats(owner_id: int) -> Dictionary:
 		if w.owner_id == owner_id:
 			employed += 1
 	return {"total": total, "limit": limit, "idle": total - employed}
+
+
+## Сколько свободных жителей фракция держит, прежде чем дома перестают расти.
+func get_idle_threshold(total: int) -> int:
+	return maxi(ceili(total * _idle_growth_share), _idle_growth_min)
+
+
+## Хватает ли у фракции свободных рук (тогда дома не растут).
+func has_enough_idle(owner_id: int) -> bool:
+	var stats: Dictionary = get_stats(owner_id)
+	return int(stats["idle"]) >= get_idle_threshold(int(stats["total"]))
+
+
+## Забрать свободного жителя (ушёл в армию): из дома, где больше всего свободных. false — свободных нет.
+func take_idle_resident(owner_id: int) -> bool:
+	var employed: Dictionary[int, int] = {}
+	for w: Worker in _economy.get_workers():
+		employed[w.house.id] = employed.get(w.house.id, 0) + 1
+	var best: Building = null
+	var best_idle: int = 0
+	for h: Building in _houses:
+		if h.owner_id != owner_id:
+			continue
+		var idle: int = h.residents - employed.get(h.id, 0)
+		if idle > best_idle:
+			best_idle = idle
+			best = h
+	if best == null:
+		return false
+	best.residents -= 1
+	_world.notify_building_changed(best)
+	changed.emit()
+	return true
 
 
 func _on_building_completed(b: Building) -> void:
@@ -134,11 +174,14 @@ func get_growth_block(h: Building) -> String:
 		return "голод"
 	if h.def.garbage_capacity > 0 and h.garbage >= h.def.garbage_capacity:
 		return "мусор переполнен"
+	if _enough_idle.get(h.owner_id, false):
+		return "хватает свободных рук"
 	return ""
 
 
-## GDD: +1 житель каждую минуту до лимита. Мягкие условия: энергия, еда, не полный мусор.
+## +1 житель за growth_interval до лимита. Условия: энергия, еда, не полный мусор, нехватка свободных рук.
 func _grow(dt: float) -> void:
+	_update_enough_idle()
 	for h: Building in _houses:
 		if get_growth_block(h) != "":
 			h.growth_elapsed = 0.0
@@ -149,6 +192,19 @@ func _grow(dt: float) -> void:
 			h.residents += 1
 			_world.notify_building_changed(h)
 			changed.emit()
+
+
+## Пересчёт «хватает свободных рук» по всем фракциям за один проход.
+func _update_enough_idle() -> void:
+	var total: Dictionary[int, int] = {}
+	for h: Building in _houses:
+		total[h.owner_id] = total.get(h.owner_id, 0) + h.residents
+	var employed: Dictionary[int, int] = {}
+	for w: Worker in _economy.get_workers():
+		employed[w.owner_id] = employed.get(w.owner_id, 0) + 1
+	_enough_idle.clear()
+	for owner_id: int in total:
+		_enough_idle[owner_id] = total[owner_id] - employed.get(owner_id, 0) >= get_idle_threshold(total[owner_id])
 
 
 func _assign_jobs() -> void:

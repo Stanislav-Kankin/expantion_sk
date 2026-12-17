@@ -85,9 +85,10 @@
 			"_todo_hp": "TODO: баланс — HP черновое",
 			"upgrade": {"hp": 50},
 			"hp": 100,
+			"_note_housing": "Решение автора (баланс жителей): лимит дома 6 (было 8)",
 			"housing": {
 				"start": 2,
-				"limit": 8
+				"limit": 6
 			},
 			"garbage_capacity": 10
 		},

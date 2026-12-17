@@ -88,6 +88,7 @@ func _ready() -> void:
 	_population.setup(_world, _economy)
 	_power.setup(_world, _economy)
 	_units.setup(_world, _pathfinder, _economy)
+	_units.set_population(_population)
 	_selection.setup(_units, _commands)
 	_combat.name = "Combat"
 	add_child(_combat)

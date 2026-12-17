@@ -7,7 +7,7 @@ extends Node
 ## 1) новым складам — что принимать;
 ## 2) если строек уже max_sites — ждём;
 ## 3) следующая цель: первый невыполненный шаг порядка застройки (data/ai.json),
-##    после списка — ферма, когда ферм мало для числа жителей (или голод), и дом, когда почти нет свободных жителей;
+##    после списка — ферма, когда ферм мало для числа жителей (или голод), и дом, когда дома полны, а рук не хватает;
 ## 4) ресурсов не хватает (с учётом заложенных строек) — ждём; иначе ищем место и ставим.
 ##    Места нет из-за энергии — ставим энергостанцию; нет залежи — дом в её сторону (расширение земли).
 
@@ -90,8 +90,10 @@ func _next_goal() -> String:
 	if (counts.get(FARM_ID, 0) < farms_needed or _world.is_hungry(owner_id)) and _count_sites(FARM_ID) == 0 \
 			and not _blocked.has(FARM_ID):
 		return FARM_ID
-	var few_idle: bool = int(stats["idle"]) <= int(GameData.ai_economy.get("max_idle_for_house", 2))
-	if few_idle and counts.get(HOUSE_ID, 0) < _max_houses() and not _blocked.has(HOUSE_ID):
+	# Дом нужен, когда дома заполнены, а рук не хватает (иначе дома и так растут или люди лишние).
+	var houses_full: bool = int(stats["total"]) >= int(stats["limit"])
+	if houses_full and not _population.has_enough_idle(owner_id) and counts.get(HOUSE_ID, 0) < _max_houses() \
+			and not _blocked.has(HOUSE_ID):
 		return HOUSE_ID
 	return ""
 
