@@ -40,6 +40,8 @@ var _input: InputRouter
 var _box_mode_button: Button
 var _clear_selection_button: Button
 var _mission_label: Label
+## Миникарта (публичная — для тестов).
+var minimap: Minimap
 
 ## %Имя — доступ к узлу с флагом «уникальное имя в сцене», путь до него неважен.
 @onready var _pause_button: Button = %PauseButton
@@ -216,6 +218,8 @@ func set_army(units: UnitSystem, selection: SelectionController, input: InputRou
 	_selection.changed.connect(_refresh_selection)
 	_refresh_selection()
 
+	_add_minimap(camera as CameraController, cell_size)
+
 	_building_menu = BuildingMenu.new()
 	add_child(_building_menu)
 	_building_menu.setup(_world, _commands, _units, camera, cell_size)
@@ -226,6 +230,30 @@ func set_army(units: UnitSystem, selection: SelectionController, input: InputRou
 			_building_menu.show_for(null)
 			building_selected.emit(null))
 	_refresh_population()
+
+
+## Миникарта в правом нижнем углу, над ней — кнопка «Карта», чтобы свернуть (на телефоне тесно).
+func _add_minimap(camera: CameraController, cell_size: int) -> void:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	column.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	column.offset_right = -16.0
+	column.offset_bottom = -16.0
+	column.alignment = BoxContainer.ALIGNMENT_END
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(column)
+	var toggle: Button = _make_button("Карта", Vector2(110, 44), SMALL_FONT_SIZE)
+	toggle.toggle_mode = true
+	toggle.button_pressed = true
+	toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
+	column.add_child(toggle)
+	minimap = Minimap.new()
+	minimap.size_flags_horizontal = Control.SIZE_SHRINK_END
+	column.add_child(minimap)
+	minimap.setup(_world, _units, camera, cell_size)
+	toggle.toggled.connect(func(on: bool) -> void: minimap.visible = on)
 
 
 func set_box_mode(on: bool) -> void:

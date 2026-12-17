@@ -33,6 +33,12 @@ func zoom_at(factor: float, screen_pos: Vector2) -> void:
 	_clamp_to_bounds()
 
 
+## Поставить центр камеры в точку мира (миникарта).
+func center_on(world_pos: Vector2) -> void:
+	position = world_pos
+	_clamp_to_bounds()
+
+
 ## Перевод координат экрана в мировые (камера без поворота, якорь по центру).
 func screen_to_world(screen_pos: Vector2) -> Vector2:
 	var view_size: Vector2 = get_viewport_rect().size
