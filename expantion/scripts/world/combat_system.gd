@@ -27,6 +27,8 @@ var _elapsed: float = 0.0
 var _buckets: Dictionary[Vector2i, Array] = {}
 ## Готовые здания, которые стреляют.
 var _shooters: Array[Building] = []
+## Снаряды в полёте (ракеты). Двигаются каждый кадр — их мало, а полёт должен быть плавным.
+var _projectiles: Array[Projectile] = []
 
 
 func setup(world: WorldState, units: UnitSystem, economy: EconomySystem = null) -> void:
@@ -45,6 +47,8 @@ func _process(delta: float) -> void:
 	var dt: float = GameTime.scaled(delta)
 	if dt <= 0.0:
 		return
+	if not _projectiles.is_empty():
+		_move_projectiles(dt)
 	_elapsed += dt
 	if _elapsed < _tick:
 		return
@@ -132,6 +136,8 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 	if u.def.explodes:
 		_demolisher_act(u)
 		return
+	if not u.def.targets_units:
+		u.target_unit = null  # ракетный танк бьёт только здания
 	u.cooldown_left = maxf(0.0, u.cooldown_left - elapsed)
 	var reach: float = u.def.attack_range + FactionMods.get_value(u.owner_id, "unit_range_add:" + u.def.id)
 	var damage: int = get_unit_damage(u)
@@ -153,7 +159,7 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 		var tb: Building = u.target_building
 		var dist: float = _distance_to_building(u.pos, tb)
 		# Вражеские солдаты рядом опаснее здания — сначала отвечаем им.
-		var threat: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach)
+		var threat: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach) if u.def.targets_units else null
 		if threat != null:
 			_fire_at_unit(u.pos, u.owner_id, damage, threat, u)
 			return
@@ -173,7 +179,7 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 	# Идёт по приказу «идти» — не стреляет, пока не дошёл.
 	if u.cooldown_left > 0.0 or (u.moving and u.marching):
 		return
-	var enemy: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach)
+	var enemy: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach) if u.def.targets_units else null
 	if enemy != null:
 		_fire_at_unit(u.pos, u.owner_id, damage, enemy, u)
 		return
@@ -281,8 +287,50 @@ func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Un
 		return
 	shooter.cooldown_left = shooter.def.cooldown
 	_hold(shooter)
-	shot_fired.emit(from, Vector2(target.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y)))))
+	var point: Vector2 = Vector2(target.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y))))
+	# Ракета летит снарядом, урон — по прилёте и по области.
+	if shooter.def.projectile_speed > 0.0:
+		launch(shooter.owner_id, from, point, shooter.def.projectile_speed, damage, shooter.def.splash_radius)
+		return
+	shot_fired.emit(from, point)
+	if shooter.def.splash_radius > 0.0:
+		explode(point, shooter.def.splash_radius, damage, shooter.owner_id)
+		return
 	_damage_building(target, roundi(damage * shooter.def.hard_target_mult), shooter.owner_id)
+
+
+# --- Снаряды ---
+
+func get_projectiles() -> Array[Projectile]:
+	return _projectiles
+
+
+## Выпустить снаряд из from в точку to.
+func launch(owner_id: int, from: Vector2, to: Vector2, speed: float, damage: int, radius: float) -> Projectile:
+	var p: Projectile = Projectile.new()
+	p.owner_id = owner_id
+	p.pos = from
+	p.target = to
+	p.speed = speed
+	p.damage = damage
+	p.radius = radius
+	_projectiles.append(p)
+	return p
+
+
+## Снаряды летят по прямой; долетел — взрыв (или удар по точке, если области нет).
+func _move_projectiles(dt: float) -> void:
+	for p: Projectile in _projectiles.duplicate():
+		if p.done:
+			continue
+		var step: float = p.speed * dt
+		if p.pos.distance_to(p.target) > step:
+			p.pos = p.pos.move_toward(p.target, step)
+			continue
+		p.pos = p.target
+		p.done = true
+		explode(p.target, maxf(p.radius, 0.5), p.damage, p.owner_id)
+	_projectiles = _projectiles.filter(func(p: Projectile) -> bool: return not p.done)
 
 
 ## Урон зданию со счётчиками итогов и сообщением игроку о потере.

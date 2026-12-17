@@ -33,6 +33,10 @@ var hits_only: bool = false
 var explodes: bool = false
 ## Радиус взрыва в клетках (0 — урон только по цели).
 var splash_radius: float = 0.0
+## Стреляет ли по юнитам (ракетный танк — только по зданиям).
+var targets_units: bool = true
+## Выстрел летит снарядом с этой скоростью, клеток в секунду (0 — попадание сразу).
+var projectile_speed: float = 0.0
 
 
 static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
@@ -58,4 +62,6 @@ static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
 	def.hits_only = bool(d.get("hits_only", false))
 	def.explodes = bool(d.get("explodes", false))
 	def.splash_radius = float(d.get("splash_radius", 0.0))
+	def.targets_units = bool(d.get("targets_units", true))
+	def.projectile_speed = float(d.get("projectile_speed", 0.0))
 	return def

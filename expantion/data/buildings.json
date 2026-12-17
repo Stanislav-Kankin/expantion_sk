@@ -298,6 +298,27 @@
 			"trains": ["rifleman", "grenadier", "machinegunner", "demolisher"],
 			"army_capacity": 8
 		},
+		"factory": {
+			"_note": "Этап 8.3 (автор): завод — танки и другая военная техника. Экипаж машины — 1 житель (автор). Места в армии не добавляет: лимит по-прежнему дают казармы.",
+			"_todo": "TODO: баланс — размер 3×3 из плана; цена, время стройки, HP и рабочие черновые",
+			"name": "Завод",
+			"letter": "Зв",
+			"size": [3, 3],
+			"territory_radius": 0,
+			"cost": {"wood": 150, "stone": 150, "iron": 30},
+			"buildable": true,
+			"group": "army",
+			"color": "#6b6f4a",
+			"build_time": 30,
+			"upgrade": {"hp": 200},
+			"hp": 800,
+			"jobs": {
+				"category": "military",
+				"min": 2,
+				"slots": 2
+			},
+			"trains": ["motorcycle", "tank", "heavy_tank", "rocket_tank"]
+		},
 		"iron_mine": {
 			"_note": "Решение автора: 2×2, до 4 рабочих, 8 с на единицу, радиус 6",
 			"_todo": "TODO: баланс — цена, время стройки и HP черновые",
