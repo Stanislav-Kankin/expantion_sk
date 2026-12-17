@@ -38,6 +38,8 @@ var _reserved_deposits: Dictionary[Vector2i, int] = {}
 var _reserved_houses: Dictionary[int, int] = {}
 var _walk_speed: float = 2.0
 var _carry_amount: int = 1
+## Сколько носильщик стройки берёт из хранилища за ходку (отдельно от добытчиков).
+var _build_carry_amount: int = 1
 var _garbage_carry: int = 5
 var _hungry_factor: float = 0.5
 var _depleted_destroy_time: float = 15.0
@@ -53,6 +55,7 @@ func setup(world: WorldState, pathfinder: Pathfinder) -> void:
 	_pathfinder = pathfinder
 	_walk_speed = Config.get_float("workers/walk_speed", _walk_speed)
 	_carry_amount = Config.get_int("workers/carry_amount", _carry_amount)
+	_build_carry_amount = Config.get_int("workers/build_carry_amount", _carry_amount)
 	_garbage_carry = Config.get_int("garbage/collector_carry", _garbage_carry)
 	_hungry_factor = Config.get_float("food/hungry_work_factor", _hungry_factor)
 	_depleted_destroy_time = Config.get_float("buildings/depleted_destroy_time", _depleted_destroy_time)
@@ -275,7 +278,7 @@ func _find_carrier_job(w: Worker) -> void:
 				sent = _send_to_building(w, source, Worker.Step.TO_PICKUP)
 			if not sent:
 				break  # не дойти — пробуем следующую стройку
-			var amount: int = mini(_carry_amount, mini(need, _available_at(source, res_id)))
+			var amount: int = mini(_build_carry_amount, mini(need, _available_at(source, res_id)))
 			_take_from_source(source, res_id, amount)
 			site.incoming[res_id] = site.incoming.get(res_id, 0) + amount
 			w.carry_res = res_id

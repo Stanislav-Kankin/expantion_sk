@@ -34,10 +34,9 @@ var _timer: float = 0.0
 ## Клетки своей территории; пересобираются, когда территория изменилась.
 var _cells: Array[Vector2i] = []
 var _cells_dirty: bool = true
-## Цели, для которых не нашлось ни места, ни способа расшириться. Сбрасываются при изменении
-## территории, но не чаще раза в blocked_retry секунд: территорию меняют все фракции, а поиск дорогой.
+## Цели, для которых не нашлось ни места, ни способа расшириться. Сбрасываются раз в blocked_retry
+## секунд (поиск дорогой, а мир меняется: территория, стройки соседей, выработанные залежи).
 var _blocked: Dictionary[String, bool] = {}
-var _territory_changed: bool = false
 var _unblock_timer: float = 0.0
 ## Сколько поисков пути осталось в этом решении.
 var _path_budget: int = 0
@@ -65,8 +64,7 @@ func setup(id: int, world: WorldState, commands: GameCommands, population: Popul
 		_commands.set_job_priorities(owner_id, order)
 	_timer = start_delay
 	_world.territory_changed.connect(func() -> void:
-		_cells_dirty = true
-		_territory_changed = true)
+		_cells_dirty = true)
 
 
 func _process(delta: float) -> void:
@@ -75,8 +73,7 @@ func _process(delta: float) -> void:
 		return
 	_timer -= dt
 	_unblock_timer -= dt
-	if _territory_changed and _unblock_timer <= 0.0:
-		_territory_changed = false
+	if _unblock_timer <= 0.0:
 		_unblock_timer = float(GameData.ai_economy.get("blocked_retry", 10.0))
 		_blocked.clear()
 	if _timer > 0.0:
