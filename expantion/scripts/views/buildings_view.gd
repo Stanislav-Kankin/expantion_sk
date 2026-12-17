@@ -3,6 +3,9 @@ extends Node2D
 ## Рисует здания плейсхолдерами: квадрат цвета здания, рамка цвета владельца, буква.
 ## Стройплощадка — полупрозрачная, с полоской: жёлтая — доставка ресурсов, зелёная — таймер стройки.
 ## Красный «!» — у здания есть проблемы (нет рабочих, энергии, мусор...), причина видна по тапу.
+## Уровень — точки внизу слева (со 2-го уровня). Стрелка вверх слева сверху — можно улучшить:
+## зелёная — хватает ресурсов, бледная — уровень базы позволяет, но ресурсов пока нет.
+## Временные обозначения — настоящая графика на этапе 8.
 
 const INSET: float = 3.0
 const SITE_ALPHA: float = 0.35
@@ -10,6 +13,9 @@ const BAR_HEIGHT: float = 4.0
 const DELIVERY_COLOR: Color = Color(1.0, 0.8, 0.2)
 const BUILD_COLOR: Color = Color(0.3, 0.9, 0.3)
 const WARNING_COLOR: Color = Color(1.0, 0.2, 0.2)
+const LEVEL_COLOR: Color = Color(1.0, 0.85, 0.2)
+const UPGRADE_READY_COLOR: Color = Color(0.3, 1.0, 0.35)
+const UPGRADE_WAIT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.55)
 
 var _world: WorldState
 var _cell_size: float = 32.0
@@ -22,6 +28,8 @@ func setup(world: WorldState, cell_size: int) -> void:
 	_world.building_added.connect(redraw)
 	_world.building_changed.connect(redraw)
 	_world.building_removed.connect(redraw)
+	# Хватает ли ресурсов на улучшение — меняется вместе со складом.
+	_world.get_store(WorldState.PLAYER_ID).changed.connect(queue_redraw)
 	queue_redraw()
 
 
@@ -50,6 +58,12 @@ func _draw() -> void:
 			var hp_bar: Rect2 = Rect2(rect.position.x, rect.position.y - BAR_HEIGHT - 1.0, rect.size.x, BAR_HEIGHT)
 			draw_rect(hp_bar, Color(0.15, 0.05, 0.05, 0.85))
 			draw_rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * b.hp / float(max_hp), hp_bar.size.y)), Color(0.3, 0.9, 0.3))
+		if b.constructed and b.level > 1:
+			_draw_level(rect, b.level)
+		if b.constructed and b.owner_id == WorldState.PLAYER_ID:
+			var state: int = _upgrade_state(b)
+			if state > 0:
+				_draw_up_arrow(rect, UPGRADE_READY_COLOR if state == 2 else UPGRADE_WAIT_COLOR)
 		# «!» — проблемы только у своих зданий (у чужих их не видно).
 		if b.constructed and b.owner_id == WorldState.PLAYER_ID and not b.get_problems().is_empty():
 			draw_string(font, rect.position + Vector2(rect.size.x - 6, 12), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WARNING_COLOR)
@@ -62,3 +76,30 @@ func _draw_progress(rect: Rect2, b: Building) -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.get_build_progress(), bar.size.y)), BUILD_COLOR)
 	else:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.get_delivery_progress(), bar.size.y)), DELIVERY_COLOR)
+
+
+## Точки уровня внизу слева: по одной на уровень.
+func _draw_level(rect: Rect2, level: int) -> void:
+	var r: float = 2.5
+	for i: int in level:
+		var center: Vector2 = Vector2(rect.position.x + 4.0 + i * (r * 2.0 + 1.5), rect.end.y - 4.0)
+		draw_circle(center, r + 1.0, Color(0, 0, 0, 0.7))
+		draw_circle(center, r, LEVEL_COLOR)
+
+
+## 0 — улучшить нельзя, 1 — уровень базы позволяет, но не хватает ресурсов, 2 — можно сейчас.
+func _upgrade_state(b: Building) -> int:
+	if b.upgrading or b.level >= b.def.get_max_level():
+		return 0
+	# Обычное здание не выше уровня базы; сама база ограничена только своим максимумом.
+	if not b.def.upgrade.is_empty() and b.level >= _world.get_main_base_level(b.owner_id):
+		return 0
+	return 2 if _world.get_store(b.owner_id).can_afford(b.def.get_level_cost(b.level + 1)) else 1
+
+
+## Стрелка вверх в левом верхнем углу здания.
+func _draw_up_arrow(rect: Rect2, color: Color) -> void:
+	var o: Vector2 = rect.position + Vector2(2.0, 2.0)
+	var tri: PackedVector2Array = PackedVector2Array([o + Vector2(5, 0), o + Vector2(10, 6), o + Vector2(0, 6)])
+	draw_colored_polygon(tri, color)
+	draw_rect(Rect2(o + Vector2(3, 6), Vector2(4, 5)), color)
