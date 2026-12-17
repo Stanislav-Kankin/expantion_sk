@@ -35,9 +35,29 @@ func _draw() -> void:
 	for u: Unit in selected:
 		if u.def.deploys and not u.moving:
 			_draw_deploy_frame(u)
+	# Сначала наземные, потом авиация — самолёты рисуются поверх.
+	var ordered: Array[Unit] = []
+	var flying: Array[Unit] = []
 	for u: Unit in _units.get_units():
+		if u.def.air:
+			flying.append(u)
+		else:
+			ordered.append(u)
+	ordered.append_array(flying)
+	for u: Unit in ordered:
 		var center: Vector2 = (u.pos + Vector2(0.5, 0.5)) * _cell_size
-		if u.def.vehicle:
+		if u.def.air:
+			# Авиация — ромб с тенью снизу.
+			var r: float = _cell_size * 0.48
+			draw_circle(center + Vector2(0, _cell_size * 0.35), r * 0.45, Color(0, 0, 0, 0.3))
+			var diamond: PackedVector2Array = PackedVector2Array([center + Vector2(0, -r), center + Vector2(r, 0),
+				center + Vector2(0, r), center + Vector2(-r, 0)])
+			draw_colored_polygon(diamond, FactionColors.get_color(u.owner_id))
+			diamond.append(diamond[0])
+			draw_polyline(diamond, Color.BLACK, 1.5)
+			if selected.has(u):
+				draw_arc(center, r + 3.0, 0.0, TAU, 24, SELECTED_COLOR, 2.0)
+		elif u.def.vehicle:
 			# Машина — квадрат крупнее солдата.
 			var half: float = _cell_size * 0.42
 			var box: Rect2 = Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0)

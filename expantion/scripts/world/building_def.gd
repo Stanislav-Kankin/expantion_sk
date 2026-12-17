@@ -57,6 +57,11 @@ var army_capacity: int = 0
 var attack_damage: int = 0
 var attack_range: float = 0.0
 var attack_cooldown: float = 1.0
+## По кому стреляет (этап 8.4): маяк и башня — только по наземным, ПВО — только по авиации.
+var attack_air: bool = false
+var attack_ground: bool = true
+## Сбивает летящие ракеты (ПВО).
+var attack_projectiles: bool = false
 ## База: HP не падает ниже 1, вместо разрушения — захват пехотой.
 var capturable: bool = false
 ## Можно ли снести командой игрока (база — нельзя).
@@ -214,6 +219,9 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.attack_damage = int(attack.get("damage", 0))
 	def.attack_range = float(attack.get("range", 0))
 	def.attack_cooldown = float(attack.get("cooldown", 1.0))
+	def.attack_air = bool(attack.get("air", false))
+	def.attack_ground = bool(attack.get("ground", true))
+	def.attack_projectiles = bool(attack.get("projectiles", false))
 	def.capturable = bool(d.get("capturable", false))
 	def.warehouse_capacity = int(d.get("warehouse_capacity", 0))
 	def.line_build = bool(d.get("line_build", false))

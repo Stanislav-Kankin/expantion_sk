@@ -74,7 +74,11 @@ func _rebuild_buckets() -> void:
 
 
 ## Ближайший вражеский для owner_id юнит в радиусе от точки (живой).
-func _nearest_enemy_unit(owner_id: int, from: Vector2, radius: float) -> Unit:
+## hit_air / hit_ground — по каким целям стрелок вообще может стрелять (авиация — этап 8.4).
+func _nearest_enemy_unit(owner_id: int, from: Vector2, radius: float, hit_air: bool = true,
+		hit_ground: bool = true) -> Unit:
+	if not hit_air and not hit_ground:
+		return null
 	var best: Unit = null
 	var best_d: float = radius * radius
 	var r: int = ceili(radius / BUCKET_SIZE)
@@ -83,6 +87,8 @@ func _nearest_enemy_unit(owner_id: int, from: Vector2, radius: float) -> Unit:
 		for bx: int in range(center.x - r, center.x + r + 1):
 			for u: Unit in _buckets.get(Vector2i(bx, by), []):
 				if u.dead or not _world.is_enemy(owner_id, u.owner_id):
+					continue
+				if (u.def.air and not hit_air) or (not u.def.air and not hit_ground):
 					continue
 				var d: float = u.pos.distance_squared_to(from)
 				if d <= best_d:
@@ -136,8 +142,13 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 	if u.def.explodes:
 		_demolisher_act(u)
 		return
-	if not u.def.targets_units:
-		u.target_unit = null  # ракетный танк бьёт только здания
+	var hit_air: bool = u.def.hits_air and u.def.targets_units
+	var hit_ground: bool = u.def.hits_ground and u.def.targets_units
+	# Приказ по цели, в которую стрелять нечем (танк по самолёту, ракетный танк по юниту), — снимается.
+	if u.target_unit != null and ((u.target_unit.def.air and not hit_air) or (not u.target_unit.def.air and not hit_ground)):
+		u.target_unit = null
+	if not u.def.hits_ground:
+		u.target_building = null
 	u.cooldown_left = maxf(0.0, u.cooldown_left - elapsed)
 	var reach: float = u.def.attack_range + FactionMods.get_value(u.owner_id, "unit_range_add:" + u.def.id)
 	var damage: int = get_unit_damage(u)
@@ -159,7 +170,7 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 		var tb: Building = u.target_building
 		var dist: float = _distance_to_building(u.pos, tb)
 		# Вражеские солдаты рядом опаснее здания — сначала отвечаем им.
-		var threat: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach) if u.def.targets_units else null
+		var threat: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach, hit_air, hit_ground)
 		if threat != null:
 			_fire_at_unit(u.pos, u.owner_id, damage, threat, u)
 			return
@@ -179,9 +190,11 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 	# Идёт по приказу «идти» — не стреляет, пока не дошёл.
 	if u.cooldown_left > 0.0 or (u.moving and u.marching):
 		return
-	var enemy: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach) if u.def.targets_units else null
+	var enemy: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach, hit_air, hit_ground)
 	if enemy != null:
 		_fire_at_unit(u.pos, u.owner_id, damage, enemy, u)
+		return
+	if not u.def.hits_ground:
 		return
 	var b: Building = _nearest_enemy_building(u.owner_id, u.pos, reach)
 	if b != null:
@@ -228,7 +241,9 @@ func explode(at: Vector2, radius: float, damage: int, attacker_id: int) -> void:
 	for by: int in range(key.y - rb, key.y + rb + 1):
 		for bx: int in range(key.x - rb, key.x + rb + 1):
 			for v: Unit in _buckets.get(Vector2i(bx, by), []):
-				if not v.dead and _world.is_enemy(attacker_id, v.owner_id) and v.pos.distance_squared_to(at) <= r2:
+				# Взрыв на земле авиацию не задевает.
+				if not v.dead and not v.def.air and _world.is_enemy(attacker_id, v.owner_id) \
+						and v.pos.distance_squared_to(at) <= r2:
 					hit.append(v)
 	for v: Unit in hit:
 		if not v.dead:
@@ -261,8 +276,15 @@ func _building_act(b: Building, elapsed: float) -> void:
 	if b.cooldown_left > 0.0 or not b.constructed or (b.def.needs_power and not b.powered):
 		return
 	var from: Vector2 = b.get_center()
-	var enemy: Unit = _nearest_enemy_unit(b.owner_id, from, b.def.attack_range)
+	var enemy: Unit = _nearest_enemy_unit(b.owner_id, from, b.def.attack_range, b.def.attack_air, b.def.attack_ground)
 	if enemy == null:
+		# ПВО без авиации в радиусе сбивает летящие ракеты: один выстрел — одна ракета.
+		if b.def.attack_projectiles:
+			var p: Projectile = _nearest_enemy_projectile(b.owner_id, from, b.def.attack_range)
+			if p != null:
+				b.cooldown_left = b.def.attack_cooldown
+				shot_fired.emit(from, p.pos)
+				p.done = true
 		return
 	b.cooldown_left = b.def.attack_cooldown
 	shot_fired.emit(from, enemy.pos)
@@ -276,6 +298,9 @@ func _fire_at_unit(from: Vector2, _owner_id: int, damage: int, target: Unit, sho
 		return
 	shooter.cooldown_left = shooter.def.cooldown
 	_hold(shooter)
+	if shooter.def.bombs > 0:
+		_drop_bombs(shooter, target.pos, damage)
+		return
 	shot_fired.emit(from, target.pos)
 	if target.def.vehicle:
 		damage = roundi(damage * shooter.def.hard_target_mult)  # гранатомётчик сильнее против техники
@@ -288,6 +313,9 @@ func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Un
 	shooter.cooldown_left = shooter.def.cooldown
 	_hold(shooter)
 	var point: Vector2 = Vector2(target.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y))))
+	if shooter.def.bombs > 0:
+		_drop_bombs(shooter, point, damage)
+		return
 	# Ракета летит снарядом, урон — по прилёте и по области.
 	if shooter.def.projectile_speed > 0.0:
 		launch(shooter.owner_id, from, point, shooter.def.projectile_speed, damage, shooter.def.splash_radius)
@@ -300,6 +328,29 @@ func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Un
 
 
 # --- Снаряды ---
+
+## Бомбы падают сразу под самолётом: первая — в цель, остальные (кассеты дирижабля) — вокруг неё.
+func _drop_bombs(shooter: Unit, point: Vector2, damage: int) -> void:
+	var radius: float = maxf(shooter.def.splash_radius, 0.5)
+	for i: int in shooter.def.bombs:
+		var offset: Vector2 = Vector2.ZERO
+		if i > 0:
+			offset = Vector2.RIGHT.rotated(TAU * float(i - 1) / float(shooter.def.bombs - 1)) * radius
+		explode(point + offset, radius, damage, shooter.owner_id)
+
+
+## Ближайшая вражеская летящая ракета в радиусе.
+func _nearest_enemy_projectile(owner_id: int, from: Vector2, radius: float) -> Projectile:
+	var best: Projectile = null
+	var best_d: float = radius * radius
+	for p: Projectile in _projectiles:
+		if p.done or not _world.is_enemy(owner_id, p.owner_id):
+			continue
+		var d: float = p.pos.distance_squared_to(from)
+		if d <= best_d:
+			best_d = d
+			best = p
+	return best
 
 func get_projectiles() -> Array[Projectile]:
 	return _projectiles

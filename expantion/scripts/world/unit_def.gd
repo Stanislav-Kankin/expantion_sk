@@ -35,6 +35,14 @@ var explodes: bool = false
 var splash_radius: float = 0.0
 ## Стреляет ли по юнитам (ракетный танк — только по зданиям).
 var targets_units: bool = true
+## Летает: движется напрямую, над зданиями и лесом; по нему стреляют только те, у кого hits_air.
+var air: bool = false
+## Может стрелять по авиации (стрелок, истребитель).
+var hits_air: bool = false
+## Может стрелять по наземным целям.
+var hits_ground: bool = true
+## Сколько бомб за раз (дирижабль — 3 кассеты вокруг цели). 0 — не бомбит.
+var bombs: int = 0
 ## Выстрел летит снарядом с этой скоростью, клеток в секунду (0 — попадание сразу).
 var projectile_speed: float = 0.0
 
@@ -64,4 +72,8 @@ static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
 	def.splash_radius = float(d.get("splash_radius", 0.0))
 	def.targets_units = bool(d.get("targets_units", true))
 	def.projectile_speed = float(d.get("projectile_speed", 0.0))
+	def.air = bool(d.get("air", false))
+	def.hits_air = bool(d.get("hits_air", false))
+	def.hits_ground = bool(d.get("hits_ground", true))
+	def.bombs = int(d.get("bombs", 0))
 	return def

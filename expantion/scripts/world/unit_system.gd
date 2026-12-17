@@ -201,7 +201,7 @@ func attack(units: Array[Unit], target_unit: Unit, target_building: Building) ->
 ## Идти к цели: к клетке (юнит-цель) или к соседней с ней (здание). false — не дойти.
 func chase(u: Unit, goal: Vector2i, to_adjacent: bool) -> bool:
 	u.marching = false
-	if not to_adjacent:
+	if not to_adjacent or u.def.air:
 		return _send(u, goal)
 	var full: Array[Vector2i] = _pathfinder.find_path_to_adjacent(u.get_cell(), goal)
 	if full.is_empty():
@@ -217,6 +217,8 @@ func chase(u: Unit, goal: Vector2i, to_adjacent: bool) -> bool:
 
 ## Идти к зданию — к той его стороне, к которой есть путь.
 func chase_building(u: Unit, b: Building) -> bool:
+	if u.def.air:
+		return _fly(u, b.get_nearest_cell(u.get_cell()))  # летит прямо над зданием
 	for cell: Vector2i in _pathfinder.building_targets(b, u.get_cell()):
 		if chase(u, cell, true):
 			return true
@@ -297,6 +299,8 @@ func unit_at(cell_pos: Vector2, radius: float, filter: Callable) -> Unit:
 
 
 func _send(u: Unit, goal: Vector2i) -> bool:
+	if u.def.air:
+		return _fly(u, goal)
 	var full: Array[Vector2i] = _pathfinder.find_path(u.get_cell(), goal)
 	if full.is_empty():
 		u.moving = false
@@ -304,6 +308,18 @@ func _send(u: Unit, goal: Vector2i) -> bool:
 	u.path.clear()
 	for i: int in range(1, full.size()):
 		u.path.append(full[i])
+	u.goal_cell = goal
+	u.moving = true
+	return true
+
+
+## Авиация летит по прямой в клетку: поиск пути ей не нужен.
+func _fly(u: Unit, goal: Vector2i) -> bool:
+	if not _world.is_in_bounds(goal):
+		u.moving = false
+		return false
+	u.path.clear()
+	u.path.append(goal)
 	u.goal_cell = goal
 	u.moving = true
 	return true
@@ -393,7 +409,7 @@ func _move(u: Unit, dt: float) -> void:
 	var budget: float = u.def.speed * dt
 	while budget > 0.0 and not u.path.is_empty():
 		var next: Vector2i = u.path[0]
-		if not _pathfinder.is_walkable(next):
+		if not u.def.air and not _pathfinder.is_walkable(next):
 			# Дорогу перегородили — строим путь заново (раз за кадр).
 			_send(u, u.goal_cell)
 			return

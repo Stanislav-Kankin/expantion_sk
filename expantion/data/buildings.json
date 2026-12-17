@@ -401,6 +401,43 @@
 			"hp": 300,
 			"attack": {"damage": 8, "range": 7, "cooldown": 1.0}
 		},
+		"anti_air": {
+			"_note": "Этап 8.4 (автор): ПВО — автооборона против авиации и ракет. По наземным юнитам не стреляет. Нет авиации в радиусе — сбивает летящие ракеты (одна ракета — один выстрел).",
+			"_todo": "TODO: баланс — дальность, урон, перезарядка из плана; цена, HP, стройка черновые",
+			"name": "ПВО",
+			"letter": "ПВ",
+			"size": [1, 1],
+			"territory_radius": 0,
+			"cost": {"stone": 40, "iron": 10},
+			"buildable": true,
+			"group": "defense",
+			"color": "#5d6b7d",
+			"build_time": 10,
+			"upgrade": {"hp": 150, "attack_damage": 3},
+			"hp": 300,
+			"attack": {"damage": 15, "range": 8, "cooldown": 1.0, "air": true, "ground": false, "projectiles": true}
+		},
+		"airfield": {
+			"_note": "Этап 8.4 (автор): аэродром — авиация. Экипаж — 1 житель. Мест в армии не добавляет (как завод).",
+			"_todo": "TODO: баланс — размер 3×4 из плана; цена, время стройки, HP и рабочие черновые",
+			"name": "Аэродром",
+			"letter": "Аэ",
+			"size": [3, 4],
+			"territory_radius": 0,
+			"cost": {"wood": 200, "stone": 150, "iron": 40},
+			"buildable": true,
+			"group": "army",
+			"color": "#4f5d6b",
+			"build_time": 40,
+			"upgrade": {"hp": 200},
+			"hp": 800,
+			"jobs": {
+				"category": "military",
+				"min": 2,
+				"slots": 2
+			},
+			"trains": ["airship", "fighter", "bomber"]
+		},
 		"forge": {
 			"_note": "Здание развития (этап 8, автор): исследования улучшений пехоты",
 			"_todo": "TODO: баланс — размер, цена, время стройки, HP и рабочие черновые",
