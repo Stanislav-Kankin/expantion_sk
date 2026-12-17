@@ -5,6 +5,7 @@
 	"_note_jobs": "jobs — рабочие места: категория из job_categories.json, slots — максимум, min — минимум (ниже — здание стоит, по умолчанию 1). housing — дом: start жителей сразу (GDD: 2), limit — лимит (GDD: 8).",
 	"_note_upgrade": "upgrade — улучшения обычных зданий (автор): прибавки за каждый уровень выше 1-го. hp — HP; work_time_odd — время добычи на нечётных уровнях (3, 5); job_slots_even — рабочие на чётных (2, 4); produce_time — время производства; job_slots_at — рабочие с уровня; army + army_base_half — места в армии (+1 и половина уровня базы вверх); damage_block — гасит урон каждого удара; attack_damage — урон. Уровень здания не выше уровня базы.",
 	"_note_power": "needs_power — нужна ли энергия (по умолчанию да; GDD-решение: всем, кроме базы и станции). power_radius — радиус питания станции (автор: 15 − 15% = 12,75).",
+	"_note_price_x5": "Решение автора (этап 8, баланс сырья): цены всех зданий и уровней базы в дереве и камне умножены на 5 — дерево и камень копились без дела. Железо и золото не менялись.",
 	"_note_levels": "levels — уровни (база 1–5): hp, cost и time улучшения до этого уровня. TODO: баланс — все цифры уровней временные.",
 	"buildings": {
 		"base": {
@@ -35,16 +36,16 @@
 				{
 					"hp": 1500,
 					"cost": {
-						"wood": 20,
-						"stone": 20
+						"wood": 100,
+						"stone": 100
 					},
 					"time": 10
 				},
 				{
 					"hp": 2000,
 					"cost": {
-						"wood": 40,
-						"stone": 40,
+						"wood": 200,
+						"stone": 200,
 						"iron": 5
 					},
 					"time": 15
@@ -52,8 +53,8 @@
 				{
 					"hp": 2500,
 					"cost": {
-						"wood": 60,
-						"stone": 60,
+						"wood": 300,
+						"stone": 300,
 						"iron": 15
 					},
 					"time": 20
@@ -61,8 +62,8 @@
 				{
 					"hp": 3000,
 					"cost": {
-						"wood": 80,
-						"stone": 80,
+						"wood": 400,
+						"stone": 400,
 						"iron": 30,
 						"gold": 10
 					},
@@ -76,8 +77,8 @@
 			"size": [1, 1],
 			"territory_radius": 3,
 			"cost": {
-				"wood": 3,
-				"stone": 2
+				"wood": 15,
+				"stone": 10
 			},
 			"buildable": true,
 			"color": "#b0703c",
@@ -99,8 +100,8 @@
 			"size": [2, 2],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 5,
-				"stone": 5
+				"wood": 25,
+				"stone": 25
 			},
 			"buildable": true,
 			"color": "#f2d13d",
@@ -123,8 +124,8 @@
 			"size": [1, 1],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 3,
-				"stone": 1
+				"wood": 15,
+				"stone": 5
 			},
 			"buildable": true,
 			"color": "#c8b560",
@@ -150,7 +151,7 @@
 			"size": [2, 1],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 2
+				"wood": 10
 			},
 			"buildable": true,
 			"color": "#6b8e3d",
@@ -177,7 +178,7 @@
 			"size": [2, 1],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 2
+				"wood": 10
 			},
 			"buildable": true,
 			"color": "#9aa0a6",
@@ -204,8 +205,8 @@
 			"size": [1, 1],
 			"territory_radius": 7,
 			"cost": {
-				"wood": 5,
-				"stone": 5,
+				"wood": 25,
+				"stone": 25,
 				"iron": 2
 			},
 			"buildable": true,
@@ -226,8 +227,8 @@
 			"size": [2, 2],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 4,
-				"stone": 4
+				"wood": 20,
+				"stone": 20
 			},
 			"buildable": true,
 			"color": "#6e5a4a",
@@ -250,8 +251,8 @@
 			"size": [2, 4],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 20,
-				"stone": 15
+				"wood": 100,
+				"stone": 75
 			},
 			"buildable": true,
 			"needs_power": false,
@@ -268,8 +269,8 @@
 			"size": [2, 2],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 10,
-				"stone": 10
+				"wood": 50,
+				"stone": 50
 			},
 			"buildable": true,
 			"color": "#8a4b3c",
@@ -292,8 +293,8 @@
 			"size": [2, 2],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 6,
-				"stone": 4
+				"wood": 30,
+				"stone": 20
 			},
 			"buildable": true,
 			"color": "#9c6a52",
@@ -320,8 +321,8 @@
 			"size": [1, 1],
 			"territory_radius": 0,
 			"cost": {
-				"wood": 5,
-				"stone": 2,
+				"wood": 25,
+				"stone": 10,
 				"iron": 2
 			},
 			"buildable": true,
@@ -349,7 +350,7 @@
 			"size": [1, 1],
 			"territory_radius": 0,
 			"cost": {
-				"stone": 5,
+				"stone": 25,
 				"iron": 3
 			},
 			"buildable": true,
@@ -367,7 +368,7 @@
 			"size": [1, 1],
 			"territory_radius": 0,
 			"cost": {
-				"stone": 2
+				"stone": 10
 			},
 			"buildable": true,
 			"needs_power": false,
