@@ -1,6 +1,6 @@
 class_name AIController
 extends Node
-## ИИ одной фракции: экономика (этап 7.3) и армия (7.4, AIMilitary). Думает раз в think_interval игровых секунд, а не каждый кадр.
+## ИИ одной фракции: экономика (этап 7.3), армия (7.4, AIMilitary), ремонт, улучшения и колонии (7.5, AIGrowth). Думает раз в think_interval игровых секунд, а не каждый кадр.
 ## Мир только читает; меняет его, как игрок, через GameCommands.
 ##
 ## Решение за один «ход мысли»:
@@ -25,6 +25,7 @@ var _population: PopulationSystem
 ## Только для проверки «можно ли дойти» (как у рабочих); мир через него не меняется.
 var _pathfinder: Pathfinder
 var _military: AIMilitary = AIMilitary.new()
+var _growth: AIGrowth = AIGrowth.new()
 ## Куда ставить текущую цель: "" — у базы (или у залежи), "front" — в сторону врага.
 var _goal_place: String = ""
 var _think_interval: float = 2.0
@@ -33,8 +34,11 @@ var _timer: float = 0.0
 ## Клетки своей территории; пересобираются, когда территория изменилась.
 var _cells: Array[Vector2i] = []
 var _cells_dirty: bool = true
-## Цели, для которых не нашлось ни места, ни способа расшириться. Сбрасываются при изменении территории.
+## Цели, для которых не нашлось ни места, ни способа расшириться. Сбрасываются при изменении
+## территории, но не чаще раза в blocked_retry секунд: территорию меняют все фракции, а поиск дорогой.
 var _blocked: Dictionary[String, bool] = {}
+var _territory_changed: bool = false
+var _unblock_timer: float = 0.0
 ## Сколько поисков пути осталось в этом решении.
 var _path_budget: int = 0
 ## Центр последнего подходящего места без энергии — туда ставим новую станцию.
@@ -53,6 +57,7 @@ func setup(id: int, world: WorldState, commands: GameCommands, population: Popul
 	_think_interval = float(diff.get("think_interval", 2.0))
 	_max_sites = int(diff.get("max_sites", 1))
 	_military.setup(id, world, commands, units, diff)
+	_growth.setup(self, world, commands, units, pathfinder)
 	var order: Array[String] = []
 	for cat: Variant in GameData.ai_military.get("job_priorities", []):
 		order.append(str(cat))
@@ -61,7 +66,7 @@ func setup(id: int, world: WorldState, commands: GameCommands, population: Popul
 	_timer = start_delay
 	_world.territory_changed.connect(func() -> void:
 		_cells_dirty = true
-		_blocked.clear())
+		_territory_changed = true)
 
 
 func _process(delta: float) -> void:
@@ -69,6 +74,11 @@ func _process(delta: float) -> void:
 	if dt <= 0.0:
 		return
 	_timer -= dt
+	_unblock_timer -= dt
+	if _territory_changed and _unblock_timer <= 0.0:
+		_territory_changed = false
+		_unblock_timer = float(GameData.ai_economy.get("blocked_retry", 10.0))
+		_blocked.clear()
 	if _timer > 0.0:
 		return
 	_timer = _think_interval
@@ -80,7 +90,24 @@ func think() -> void:
 		last_action = "no base"
 		return
 	_think_economy()
+	_growth.think(last_action == "idle")
+	_military.savings = _growth.savings
 	_military.think()
+
+
+## Последнее решение роста (ремонт, улучшения, колонии) — для отладки и тестов.
+func get_growth_action() -> String:
+	return _growth.last_action
+
+
+## Хватит ли ресурсов на цену после того, как довезут всё на заложенные стройки.
+func can_afford_cost(cost: Dictionary[String, int]) -> bool:
+	var reserved: Dictionary[String, int] = _reserved()
+	var store: ResourceStore = _world.get_store(owner_id)
+	for res_id: String in cost:
+		if store.get_amount(res_id) - reserved.get(res_id, 0) < cost[res_id]:
+			return false
+	return true
 
 
 ## Последнее решение армии — для отладки и тестов.
@@ -463,9 +490,14 @@ func _count_sites(def_id: String = "") -> int:
 func _lacks_income_for(def: BuildingDef) -> bool:
 	if def == null or _can_afford(def):
 		return false
+	return lacks_income_for_cost(def.cost)
+
+
+## true — какого-то ресурса из цены не хватает и добыть его негде (нет добытчика или производства).
+func lacks_income_for_cost(cost: Dictionary[String, int]) -> bool:
 	var store: ResourceStore = _world.get_store(owner_id)
-	for res_id: String in def.cost:
-		if store.get_amount(res_id) >= def.cost[res_id]:
+	for res_id: String in cost:
+		if store.get_amount(res_id) >= cost[res_id]:
 			continue
 		var has_source: bool = false
 		for b: Building in _world.get_buildings():
@@ -488,18 +520,27 @@ func _can_afford(def: BuildingDef) -> bool:
 
 ## Каких ресурсов не хватит на здание с учётом заложенных строек.
 func _missing_resources(def: BuildingDef) -> Array[String]:
-	var reserved: Dictionary[String, int] = {}
-	for b: Building in _world.get_sites():
-		if b.owner_id != owner_id:
-			continue
-		for res_id: String in b.def.cost:
-			reserved[res_id] = reserved.get(res_id, 0) + maxi(0, b.def.cost[res_id] - b.delivered.get(res_id, 0))
+	var reserved: Dictionary[String, int] = _reserved()
 	var store: ResourceStore = _world.get_store(owner_id)
 	var missing: Array[String] = []
 	for res_id: String in def.cost:
 		if store.get_amount(res_id) - reserved.get(res_id, 0) < def.cost[res_id]:
 			missing.append(res_id)
 	return missing
+
+
+## Сколько ресурсов ещё уйдёт на заложенные стройки («цена минус доставлено»).
+func _reserved() -> Dictionary[String, int]:
+	var reserved: Dictionary[String, int] = {}
+	for b: Building in _world.get_sites():
+		if b.owner_id != owner_id:
+			continue
+		for res_id: String in b.def.cost:
+			reserved[res_id] = reserved.get(res_id, 0) + maxi(0, b.def.cost[res_id] - b.delivered.get(res_id, 0))
+	# Отложенное на мобильную базу — тоже не трогаем.
+	for res_id: String in _growth.savings:
+		reserved[res_id] = reserved.get(res_id, 0) + _growth.savings[res_id]
+	return reserved
 
 
 ## Добытчик, рабочие которого не могут дойти до залежи, — сносим (как сделал бы игрок).

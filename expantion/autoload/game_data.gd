@@ -30,6 +30,8 @@ var _difficulties: Dictionary[String, Dictionary] = {}
 var ai_economy: Dictionary = {}
 ## Блок military из data/ai.json: найм и расстояния.
 var ai_military: Dictionary = {}
+## Блок growth из data/ai.json: ремонт, улучшения, колонии.
+var ai_growth: Dictionary = {}
 
 
 func _init() -> void:
@@ -63,6 +65,7 @@ func _init() -> void:
 		_difficulties[str(d["id"])] = d
 	ai_economy = ai.get("economy", {})
 	ai_military = ai.get("military", {})
+	ai_growth = ai.get("growth", {})
 	default_difficulty = str(ai.get("default_difficulty", difficulty_ids[0] if not difficulty_ids.is_empty() else ""))
 
 

@@ -23,6 +23,8 @@ var _world: WorldState
 var _commands: GameCommands
 var _units: UnitSystem
 var _squad_size: int = 6
+## Ресурсы, отложенные ростом (на мобильную базу), — на найм их не тратим. Задаёт AIController.
+var savings: Dictionary[String, int] = {}
 var _first_attack_time: float = 360.0
 ## Отряд в атаке и его цель (база врага). Не сохраняется: после загрузки ИИ соберёт отряд заново.
 var _attackers: Array[Unit] = []
@@ -78,9 +80,16 @@ func _train() -> void:
 			continue
 		if _commands.check_train_unit(owner_id, b, unit_id) != "":
 			return  # армия заполнена — в других казармах тоже
-		if not store.can_afford(def.cost) or store.get_amount("food") - def.cost.get("food", 0) < food_reserve:
+		if not _can_afford_saved(store, def.cost) or store.get_amount("food") - def.cost.get("food", 0) < food_reserve:
 			return
 		_commands.train_unit(owner_id, b, unit_id)
+
+
+func _can_afford_saved(store: ResourceStore, cost: Dictionary[String, int]) -> bool:
+	for res_id: String in cost:
+		if store.get_amount(res_id) - savings.get(res_id, 0) < cost[res_id]:
+			return false
+	return true
 
 
 # --- Кто где ---
