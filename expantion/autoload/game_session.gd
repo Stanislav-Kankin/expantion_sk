@@ -6,10 +6,14 @@ extends Node
 var pending_load: Dictionary = {}
 ## Зерно карты для новой игры (0 — взять из конфига, удобно для отладки через F6).
 var new_game_seed: int = 0
+## Настройки новой партии (null — песочница с одним игроком, так же при запуске сцены через F6).
+var new_game_settings: MatchSettings = null
 
 
+## Новая песочница: только игрок, без врагов.
 func start_new_game() -> void:
 	pending_load = {}
+	new_game_settings = null
 	new_game_seed = randi_range(1, 2_000_000_000)
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 

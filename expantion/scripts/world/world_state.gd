@@ -32,6 +32,8 @@ signal passability_changed(cell: Vector2i, passable: bool)
 
 var width: int = 0
 var height: int = 0
+## Настройки партии: фракции и команды (союзы). Задаёт main до расстановки.
+var match_settings: MatchSettings = null
 
 var _buildings: Dictionary[int, Building] = {}
 var _next_building_id: int = 1
@@ -434,9 +436,13 @@ func _claim_territory(owner_id: int, center: Vector2, radius: float) -> bool:
 	return changed
 
 
-## Враги ли две фракции. Союзы — на этапе 7, пока все против всех.
+## Враги ли две фракции: разные команды из настроек партии. Без настроек (тесты) — все против всех.
 func is_enemy(a: int, b: int) -> bool:
-	return a != b and a != NO_OWNER and b != NO_OWNER
+	if a == b or a == NO_OWNER or b == NO_OWNER:
+		return false
+	if match_settings == null:
+		return true
+	return match_settings.team_of(a) != match_settings.team_of(b)
 
 
 ## Урон зданию. База (capturable) не опускается ниже 1 HP; остальные при 0 разрушаются.

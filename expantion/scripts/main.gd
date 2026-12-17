@@ -38,6 +38,8 @@ var _autosave_interval: float = 300.0
 var _autosave_elapsed: float = 0.0
 ## Поражение уже показано.
 var _defeated: bool = false
+## Настройки партии: режим, фракции, команды, цвета.
+var _match: MatchSettings = null
 
 
 func _ready() -> void:
@@ -49,6 +51,18 @@ func _ready() -> void:
 		var map_size: Dictionary = save.get("map", {"width": OLD_MAP_SIZE, "height": OLD_MAP_SIZE})
 		_map.set_size(int(map_size["width"]), int(map_size["height"]))
 	_world.setup(_map.width, _map.height)
+	# Настройки партии: из сохранения или из меню (null — песочница с одним игроком).
+	FactionColors.setup(Config.get_value("factions/colors", []), null)
+	var player_color: Color = FactionColors.palette_color(WorldState.PLAYER_ID)
+	if not save.is_empty():
+		_match = MatchSettings.from_dict(save.get("match", {}), player_color)
+	elif GameSession.new_game_settings != null:
+		_match = GameSession.new_game_settings
+	else:
+		_match = MatchSettings.sandbox(player_color)
+	GameSession.new_game_settings = null
+	_world.match_settings = _match
+	FactionColors.set_match(_match)
 	if save.is_empty():
 		_seed = GameSession.new_game_seed if GameSession.new_game_seed != 0 else Config.get_int("map/seed", 0)
 		_generate_map()
@@ -130,13 +144,8 @@ func _start_cell() -> Vector2i:
 	return Vector2i(_map.width / 2, _map.height / 2)
 
 
-func _enemy_center() -> Vector2i:
-	return MapGenerator.pick_enemy_center(_seed, _start_cell(), Config.get_float("enemy/distance", 40.0),
-		_map.width, _map.height)
-
-
 func _generate_map() -> void:
-	var clear: Array[Vector2i] = [_start_cell(), _enemy_center()]
+	var clear: Array[Vector2i] = [_start_cell()]
 	var clear_radius: float = Config.get_float("map/start_clear_radius", 4.0)
 	MapGenerator.generate_deposits(_world, _seed, clear, clear_radius)
 	MapGenerator.generate_obstacles(_world, _seed, clear, clear_radius,
@@ -165,25 +174,7 @@ func _setup_start() -> void:
 			break
 		houses[i % houses.size()].residents += 1
 	_camera.position = _map.cell_to_world(center)
-	_setup_enemy()
 
-
-## Вражеская база этапа 5: база, дома, маяк и стрелки-сторожа. Без экономики и ИИ.
-func _setup_enemy() -> void:
-	var owner_id: int = Config.get_int("enemy/owner_id", 1)
-	var center: Vector2i = _enemy_center()
-	var base_def: BuildingDef = GameData.get_building("base")
-	@warning_ignore("integer_division")
-	var base_origin: Vector2i = center - Vector2i((base_def.size.x - 1) / 2, (base_def.size.y - 1) / 2)
-	_world.add_building(owner_id, base_def, base_origin, true)
-	for offset: Array in Config.get_value("enemy/houses", []):
-		_world.add_building(owner_id, GameData.get_building("house"), center + Vector2i(int(offset[0]), int(offset[1])), true)
-	var lh: Array = Config.get_value("enemy/lighthouse", [])
-	if lh.size() == 2:
-		_world.add_building(owner_id, GameData.get_building("lighthouse"), center + Vector2i(int(lh[0]), int(lh[1])), true)
-	var guard: UnitDef = GameData.get_unit(str(Config.get_value("enemy/guard_unit", "rifleman")))
-	for offset: Array in Config.get_value("enemy/guards", []):
-		_units.spawn(owner_id, guard, center + Vector2i(int(offset[0]), int(offset[1])))
 
 
 # --- Главная база и поражение ---
@@ -228,6 +219,7 @@ func capture_save() -> Dictionary:
 	var stats: Dictionary = _population.get_stats(WorldState.PLAYER_ID)
 	return {
 		"seed": _seed,
+		"match": _match.to_dict(),
 		"map": {"width": _map.width, "height": _map.height},
 		"deposits": _world.save_deposits(),
 		"obstacles": _world.save_obstacles(),

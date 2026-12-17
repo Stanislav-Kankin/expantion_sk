@@ -3,18 +3,7 @@ class_name MapGenerator
 ## функция от координат: соседние клетки получают близкие значения, поэтому выходят пятна, а не крошка.
 
 
-## Где стоит вражеская база: на расстоянии distance от старта, направление — случайное от зерна.
-## Не ближе margin клеток к краю карты.
-static func pick_enemy_center(seed_value: int, start: Vector2i, distance: float, width: int, height: int,
-		margin: int = 8) -> Vector2i:
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = seed_value + 777  # своё зерно, чтобы не зависеть от генерации залежей
-	var angle: float = rng.randf_range(0.0, TAU)
-	var c: Vector2 = Vector2(start) + Vector2.from_angle(angle) * distance
-	return Vector2i(clampi(roundi(c.x), margin, width - 1 - margin), clampi(roundi(c.y), margin, height - 1 - margin))
-
-
-## clear_centers — площадки без залежей (старт игрока, вражеская база).
+## clear_centers — площадки без залежей (стартовые места фракций).
 static func generate_deposits(world: WorldState, seed_value: int, clear_centers: Array[Vector2i], clear_radius: float) -> void:
 	var index: int = 0
 	# Свой генератор случайных чисел с тем же зерном: одно зерно — одна и та же карта и запасы.
