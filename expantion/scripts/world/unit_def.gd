@@ -5,6 +5,12 @@ extends RefCounted
 var id: String = ""
 var display_name: String = ""
 var letter: String = "?"
+## Графика (этап 8): картинка, куда смотрит её нос (градусы: 0 — вправо, 90 — вниз),
+## размер на карте в клетках, поворачивать ли по ходу. Пустой sprite — прежний значок с буквой.
+var sprite: String = ""
+var sprite_angle: float = 0.0
+var sprite_size: float = 1.0
+var sprite_rotates: bool = true
 var hp: int = 1
 var damage: int = 0
 ## Дальность стрельбы в клетках.
@@ -52,6 +58,10 @@ static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
 	def.id = def_id
 	def.display_name = str(d.get("name", def_id))
 	def.letter = str(d.get("letter", "?"))
+	def.sprite = str(d.get("sprite", ""))
+	def.sprite_angle = float(d.get("sprite_angle", 0.0))
+	def.sprite_size = float(d.get("sprite_size", 1.0))
+	def.sprite_rotates = bool(d.get("sprite_rotates", true))
 	def.hp = int(d.get("hp", 1))
 	def.damage = int(d.get("damage", 0))
 	def.attack_range = float(d.get("range", 1.0))

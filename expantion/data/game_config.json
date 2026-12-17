@@ -10,6 +10,17 @@
 		"_todo_clear": "TODO: баланс — радиус свободной от залежей и препятствий земли вокруг стартовой и вражеской базы (автор: «чуть больше места», было 4)",
 		"start_clear_radius": 8
 	},
+	"worker_graphics": {
+		"_note": "Картинки рабочих по роли (этап 8, набор Kenney Top-down Shooter). Картинки смотрят вправо; рабочий поворачивается по ходу. size — размер в клетках.",
+		"sprites": {
+			"carrier": "res://assets/units/worker_porter.png",
+			"extractor": "res://assets/units/worker_miner.png",
+			"producer": "res://assets/units/worker_producer.png",
+			"operator": "res://assets/units/worker_operator.png",
+			"collector": "res://assets/units/worker_garbage.png"
+		},
+		"size": 0.55
+	},
 	"minimap": {
 		"_note": "Миникарта (этап 8, визуал): size — длинная сторона в точках экрана, refresh_interval — как часто перерисовывать здания и юнитов, секунды реального времени",
 		"size": 220,
