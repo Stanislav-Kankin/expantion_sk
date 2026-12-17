@@ -24,6 +24,10 @@ var _units: Dictionary[String, UnitDef] = {}
 var difficulty_ids: Array[String] = []
 var _difficulty_names: Dictionary[String, String] = {}
 var default_difficulty: String = ""
+## Параметры сложностей ИИ: id -> словарь из data/ai.json (think_interval, max_sites...).
+var _difficulties: Dictionary[String, Dictionary] = {}
+## Блок economy из data/ai.json: порядок застройки и правила.
+var ai_economy: Dictionary = {}
 
 
 func _init() -> void:
@@ -54,6 +58,8 @@ func _init() -> void:
 	for d: Dictionary in ai.get("difficulties", []):
 		difficulty_ids.append(str(d["id"]))
 		_difficulty_names[str(d["id"])] = str(d["name"])
+		_difficulties[str(d["id"])] = d
+	ai_economy = ai.get("economy", {})
 	default_difficulty = str(ai.get("default_difficulty", difficulty_ids[0] if not difficulty_ids.is_empty() else ""))
 
 
@@ -115,6 +121,11 @@ func get_deposit(dep_id: String) -> DepositDef:
 
 func job_category_name(cat_id: String) -> String:
 	return _job_category_names.get(cat_id, cat_id)
+
+
+## Параметры сложности (неизвестная — по умолчанию).
+func get_difficulty(diff_id: String) -> Dictionary:
+	return _difficulties.get(diff_id, _difficulties.get(default_difficulty, {}))
 
 
 func difficulty_name(diff_id: String) -> String:

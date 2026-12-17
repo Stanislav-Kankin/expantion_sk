@@ -18,6 +18,8 @@ extends Node2D
 @onready var _input: InputRouter = $InputRouter
 @onready var _hud: CanvasLayer = $HUD
 
+## ИИ-контроллеры — по одному на ИИ-фракцию партии.
+var _ai: Array[AIController] = []
 ## Стартовые центры фракций (номер фракции -> клетка) — считаются до генерации карты.
 var _start_centers: Dictionary[int, Vector2i] = {}
 ## Последняя позиция мыши на экране — чтобы призрак не отставал, когда камера едет с клавиатуры.
@@ -144,6 +146,7 @@ func _ready() -> void:
 		GameTime.set_speed_index(0)
 	else:
 		_apply_save(save)
+	_create_ai()
 	_autosave_interval = Config.get_float("save/autosave_interval", 300.0)
 
 
@@ -198,6 +201,23 @@ func _setup_faction_start(owner_id: int, center: Vector2i) -> void:
 			break
 		houses[i % houses.size()].residents += 1
 
+
+
+## ИИ для каждой ИИ-фракции. Состояние ИИ не сохраняется: он всё решает заново по миру.
+## Первые решения сдвинуты по времени, чтобы ИИ не думали в один кадр.
+func _create_ai() -> void:
+	var ai_factions: Array[MatchSettings.Faction] = []
+	for f: MatchSettings.Faction in _match.factions:
+		if f.ai:
+			ai_factions.append(f)
+	for i: int in ai_factions.size():
+		var f: MatchSettings.Faction = ai_factions[i]
+		var ai: AIController = AIController.new()
+		ai.name = "AI_%d" % f.id
+		add_child(ai)
+		var interval: float = float(GameData.get_difficulty(f.difficulty).get("think_interval", 2.0))
+		ai.setup(f.id, _world, _commands, _population, f.difficulty, interval * (i + 1) / (ai_factions.size() + 1))
+		_ai.append(ai)
 
 
 ## Множитель стартовых ресурсов по выбранному варианту («мало», «обычно», «много»). В песочнице — 1.

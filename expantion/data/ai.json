@@ -1,9 +1,44 @@
 {
-	"_note": "ИИ-противники (этап 7). Решение автора: три уровня сложности. Поведение ИИ (порядок застройки, армия, атаки) появится на шагах 7.3–7.5.",
+	"_note": "ИИ-противники (этап 7). Решение автора: три уровня сложности. ИИ меняет мир только через GameCommands, как игрок.",
 	"default_difficulty": "normal",
+	"_note_difficulties": "think_interval — раз во сколько игровых секунд ИИ принимает решение; max_sites — сколько строек он ведёт одновременно",
+	"_todo_difficulties": "TODO: баланс — все параметры сложности черновые",
 	"difficulties": [
-		{"id": "easy", "name": "Лёгкий"},
-		{"id": "normal", "name": "Обычный"},
-		{"id": "hard", "name": "Сложный"}
-	]
+		{"id": "easy", "name": "Лёгкий", "think_interval": 3.0, "max_sites": 1},
+		{"id": "normal", "name": "Обычный", "think_interval": 2.0, "max_sites": 2},
+		{"id": "hard", "name": "Сложный", "think_interval": 1.0, "max_sites": 3}
+	],
+	"economy": {
+		"_note": "Порядок застройки: шаг выполнен, когда у фракции не меньше count зданий этого типа (стройки тоже считаются; стартовые 2 дома входят в счёт). После списка: ферма, если ферм меньше чем жители / residents_per_farm (или голод); дом, если свободных жителей не больше max_idle_for_house (до max_houses).",
+		"_todo": "TODO: баланс — порядок, количества, max_houses, residents_per_farm (житель ест 1 пищу в 60 с, ферма даёт 3 за 5 с — около 36 жителей), max_idle_for_house черновые",
+		"build_order": [
+			{"building": "power_station", "count": 1},
+			{"building": "farm", "count": 1},
+			{"building": "lumberjack", "count": 1},
+			{"building": "quarry", "count": 1},
+			{"building": "house", "count": 3},
+			{"building": "landfill", "count": 1},
+			{"building": "farm", "count": 2},
+			{"building": "lumberjack", "count": 2},
+			{"building": "quarry", "count": 2},
+			{"building": "house", "count": 5},
+			{"building": "iron_mine", "count": 1},
+			{"building": "warehouse", "count": 1},
+			{"building": "farm", "count": 3},
+			{"building": "house", "count": 7},
+			{"building": "lumberjack", "count": 3},
+			{"building": "quarry", "count": 3},
+			{"building": "prospectors", "count": 1},
+			{"building": "farm", "count": 4},
+			{"building": "landfill", "count": 2},
+			{"building": "house", "count": 10}
+		],
+		"max_houses": 20,
+		"residents_per_farm": 30,
+		"max_idle_for_house": 2,
+		"_note_warehouse": "Что ИИ разрешает принимать на свои склады",
+		"warehouse_accepts": ["wood", "stone", "iron", "food"],
+		"_note_search": "Насколько далеко (клеток от главной базы) ИИ ищет залежь вне своей земли, чтобы расширяться к ней домами",
+		"deposit_search_radius": 40
+	}
 }
