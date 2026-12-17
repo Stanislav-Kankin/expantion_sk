@@ -436,15 +436,17 @@ func _describe_building(b: Building) -> String:
 	return "%s — %s" % [name_text, ", ".join(parts)]
 
 
-## Поражение: окно по центру. Игра на паузе; можно выйти в меню или смотреть дальше.
-func show_defeat() -> void:
+## Итоги партии: окно по центру. Игра на паузе; можно выйти в меню или смотреть дальше.
+## rows — строки [название, значение] (их собирает main из счётчиков мира).
+func show_results(victory: bool, rows: Array) -> void:
+	var accent: Color = Color(0.45, 0.9, 0.45) if victory else Color(1.0, 0.4, 0.35)
 	var panel: PanelContainer = PanelContainer.new()
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.3, 0.22, 0.2, 0.97)
+	style.bg_color = Color(0.18, 0.26, 0.2, 0.97) if victory else Color(0.3, 0.22, 0.2, 0.97)
 	style.set_corner_radius_all(10)
 	style.set_content_margin_all(24)
 	style.set_border_width_all(2)
-	style.border_color = Color(1.0, 0.4, 0.35)
+	style.border_color = accent
 	_toast.visible = false
 	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
@@ -452,21 +454,40 @@ func show_defeat() -> void:
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
 	var title: Label = Label.new()
-	title.text = "Поражение"
+	title.text = "Победа" if victory else "Поражение"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 40)
-	title.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
+	title.add_theme_color_override("font_color", accent)
 	box.add_child(title)
 	var text: Label = Label.new()
-	text.text = "Все базы потеряны"
+	text.text = "Все враги разбиты" if victory else "Все базы потеряны"
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.add_theme_font_size_override("font_size", 22)
 	box.add_child(text)
+	# Таблица итогов: GridContainer раскладывает детей по столбцам слева направо.
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
+	for row: Array in rows:
+		var name_label: Label = Label.new()
+		name_label.text = str(row[0])
+		name_label.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
+		grid.add_child(name_label)
+		var value_label: Label = Label.new()
+		value_label.text = str(row[1])
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value_label.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
+		value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(value_label)
 	var to_menu: Button = _make_button("В главное меню", Vector2(280, 64), SMALL_FONT_SIZE)
 	to_menu.pressed.connect(GameSession.go_to_main_menu)
 	box.add_child(to_menu)
 	var watch: Button = _make_button("Смотреть дальше", Vector2(280, 64), SMALL_FONT_SIZE)
-	watch.pressed.connect(panel.queue_free)
+	watch.pressed.connect(func() -> void:
+		panel.queue_free()
+		GameTime.set_paused(false))
 	box.add_child(watch)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH

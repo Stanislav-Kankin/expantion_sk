@@ -87,7 +87,9 @@ func _process(delta: float) -> void:
 
 func think() -> void:
 	if _world.get_storage(owner_id) == null:
+		# Баз нет, но может остаться мобильная база — пусть развернётся, где стоит.
 		last_action = "no base"
+		_growth.drive_mcvs()
 		return
 	_think_economy()
 	_growth.think(last_action == "idle")

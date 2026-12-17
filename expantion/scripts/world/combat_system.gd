@@ -178,7 +178,7 @@ func _building_act(b: Building, elapsed: float) -> void:
 		return
 	b.cooldown_left = b.def.attack_cooldown
 	shot_fired.emit(from, enemy.pos)
-	_hit_unit(enemy, b.def.get_attack_damage(b.level))
+	_hit_unit(enemy, b.def.get_attack_damage(b.level), b.owner_id)
 
 
 # --- Выстрелы ---
@@ -189,7 +189,7 @@ func _fire_at_unit(from: Vector2, _owner_id: int, damage: int, target: Unit, sho
 	shooter.cooldown_left = shooter.def.cooldown
 	_hold(shooter)
 	shot_fired.emit(from, target.pos)
-	_hit_unit(target, damage)
+	_hit_unit(target, damage, shooter.owner_id)
 
 
 func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Unit) -> void:
@@ -200,8 +200,11 @@ func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Un
 	shot_fired.emit(from, Vector2(target.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y)))))
 	var name_text: String = target.def.display_name
 	var owner_id: int = target.owner_id
-	if _world.damage_building(target, damage) and owner_id == WorldState.PLAYER_ID:
-		EventBus.message_shown.emit("Разрушено: %s" % name_text)
+	if _world.damage_building(target, damage):
+		_world.add_match_stat(owner_id, WorldState.STAT_BUILDINGS_LOST)
+		_world.add_match_stat(shooter.owner_id, WorldState.STAT_BUILDINGS_DESTROYED)
+		if owner_id == WorldState.PLAYER_ID:
+			EventBus.message_shown.emit("Разрушено: %s" % name_text)
 
 
 ## Выстрелил — стоит до следующего выстрела (перезарядка + тик поиска целей).
@@ -210,9 +213,12 @@ func _hold(shooter: Unit) -> void:
 	shooter.hold_left = shooter.def.cooldown + _tick
 
 
-func _hit_unit(target: Unit, damage: int) -> void:
+## attacker_id — чей выстрел (для итогов партии).
+func _hit_unit(target: Unit, damage: int, attacker_id: int) -> void:
 	target.hp -= damage
 	if target.hp <= 0:
+		_world.add_match_stat(target.owner_id, WorldState.STAT_UNITS_LOST)
+		_world.add_match_stat(attacker_id, WorldState.STAT_UNITS_KILLED)
 		_units.remove_unit(target)
 
 
@@ -249,6 +255,10 @@ func _capture(base: Building, new_owner: int) -> void:
 				and b.get_center().distance_to(center) <= radius:
 			taken.append(b)
 	_world.transfer_buildings(taken, new_owner)
+	_world.add_match_stat(new_owner, WorldState.STAT_BASES_CAPTURED)
+	_world.add_match_stat(old_owner, WorldState.STAT_BASES_LOST)
+	# Здания при базе ушли вместе с ней — тоже потери.
+	_world.add_match_stat(old_owner, WorldState.STAT_BUILDINGS_LOST, taken.size() - 1)
 	if new_owner == WorldState.PLAYER_ID:
 		EventBus.message_shown.emit("База захвачена! Зданий перешло: %d" % taken.size())
 	elif old_owner == WorldState.PLAYER_ID:

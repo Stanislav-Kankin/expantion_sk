@@ -40,8 +40,10 @@ const OLD_MAP_SIZE: int = 128
 var _seed: int = 0
 var _autosave_interval: float = 300.0
 var _autosave_elapsed: float = 0.0
-## Поражение уже показано.
-var _defeated: bool = false
+## Партия кончилась (победа или поражение) — итоги уже показаны. Сохраняется.
+var _match_over: bool = false
+## Проверка конца партии уже запрошена на конец кадра.
+var _end_check_queued: bool = false
 ## Настройки партии: режим, фракции, команды, цвета.
 var _match: MatchSettings = null
 
@@ -122,8 +124,9 @@ func _ready() -> void:
 	_hud.set_army(_units, _selection, _input, _camera, _map.cell_size)
 	_hud.menu_requested.connect(_game_menu.open)
 	_world.main_base_changed.connect(_on_main_base_changed)
-	_units.unit_removed.connect(func(_u: Unit) -> void: _check_defeat())
-	_world.building_removed.connect(func(_b: Building) -> void: _check_defeat())
+	_units.unit_removed.connect(func(_u: Unit) -> void: _queue_end_check())
+	_world.building_removed.connect(func(_b: Building) -> void: _queue_end_check())
+	_world.building_owner_changed.connect(func(_b: Building, _old: int) -> void: _queue_end_check())
 	_hud.building_selected.connect(_radius_view.show_for)
 	add_child(_game_menu)
 	_game_menu.save_requested.connect(_save_to)
@@ -238,23 +241,77 @@ func _on_main_base_changed(owner_id: int, _old_main: Building, new_main: Buildin
 		return
 	if new_main != null:
 		EventBus.message_shown.emit("Главная база потеряна. Главная теперь — база ур. %d" % new_main.level)
-	_check_defeat()
+	_queue_end_check()
 
 
-## Поражение: не осталось ни баз, ни распаковок, ни мобильных баз.
-## TODO: полноценный экран итогов и условия победы — этап 7 (режим выживания).
-func _check_defeat() -> void:
-	if _defeated or _world.get_storage(WorldState.PLAYER_ID) != null:
+## Проверка — в конце кадра: машина при развёртывании сначала исчезает, а распаковка появляется
+## следом; проверка посередине засчитала бы поражение.
+func _queue_end_check() -> void:
+	if _match_over or _end_check_queued:
 		return
+	_end_check_queued = true
+	_check_match_end.call_deferred()
+
+
+## Поражение: у игрока не осталось ни баз, ни распаковок, ни мобильных баз.
+## Победа (только выживание): то же у всех врагов. Союзники для победы не нужны.
+func _check_match_end() -> void:
+	_end_check_queued = false
+	if _match_over:
+		return
+	if not _is_faction_alive(WorldState.PLAYER_ID):
+		_end_match(false)
+		return
+	if _match.mode != MatchSettings.MODE_SURVIVAL:
+		return
+	for f: MatchSettings.Faction in _match.factions:
+		if _world.is_enemy(WorldState.PLAYER_ID, f.id) and _is_faction_alive(f.id):
+			return
+	_end_match(true)
+
+
+func _is_faction_alive(owner_id: int) -> bool:
+	if _world.get_storage(owner_id) != null:
+		return true
 	for b: Building in _world.get_sites():
-		if b.owner_id == WorldState.PLAYER_ID and b.unpacking:
-			return
+		if b.owner_id == owner_id and b.unpacking:
+			return true
 	for u: Unit in _units.get_units():
-		if u.owner_id == WorldState.PLAYER_ID and u.def.deploys and not u.dead:
-			return
-	_defeated = true
+		if u.owner_id == owner_id and u.def.deploys and not u.dead:
+			return true
+	return false
+
+
+func _end_match(victory: bool) -> void:
+	_match_over = true
 	GameTime.set_paused(true)
-	_hud.show_defeat()
+	_hud.show_results(victory, get_results())
+
+
+## Строки экрана итогов: [название, значение]. Данные — из счётчиков мира.
+func get_results() -> Array:
+	var p: int = WorldState.PLAYER_ID
+	return [
+		["Время партии", _format_time(_world.play_time)],
+		["Захвачено баз", str(_world.get_match_stat(p, WorldState.STAT_BASES_CAPTURED))],
+		["Потеряно баз", str(_world.get_match_stat(p, WorldState.STAT_BASES_LOST))],
+		["Уничтожено вражеских солдат", str(_world.get_match_stat(p, WorldState.STAT_UNITS_KILLED))],
+		["Потеряно солдат", str(_world.get_match_stat(p, WorldState.STAT_UNITS_LOST))],
+		["Разрушено вражеских зданий", str(_world.get_match_stat(p, WorldState.STAT_BUILDINGS_DESTROYED))],
+		["Потеряно зданий", str(_world.get_match_stat(p, WorldState.STAT_BUILDINGS_LOST))],
+	]
+
+
+func _format_time(seconds: float) -> String:
+	var total: int = int(seconds)
+	@warning_ignore("integer_division")
+	var h: int = total / 3600
+	@warning_ignore("integer_division")
+	var m: int = (total % 3600) / 60
+	var s: int = total % 60
+	if h > 0:
+		return "%d:%02d:%02d" % [h, m, s]
+	return "%d:%02d" % [m, s]
 
 
 # --- Сохранение и загрузка ---
@@ -283,6 +340,7 @@ func capture_save() -> Dictionary:
 		"units": _units.save_state(),
 		"camera": {"pos": [_camera.position.x, _camera.position.y], "zoom": _camera.zoom.x},
 		"time": {"speed_index": GameTime.speed_index},
+		"match_over": _match_over,
 		"summary": {"population": stats["total"], "base_level": _world.get_main_base_level(WorldState.PLAYER_ID)},
 	}
 
@@ -299,6 +357,8 @@ func _apply_save(save: Dictionary) -> void:
 		var z: float = float(cam.get("zoom", 1.0))
 		_camera.zoom = Vector2(z, z)
 	GameTime.set_speed_index(int(save.get("time", {}).get("speed_index", 0)))
+	# Итоги уже показывали — после загрузки не показываем снова (игрок решил смотреть дальше).
+	_match_over = bool(save.get("match_over", false))
 
 
 func _save_to(slot: String) -> void:

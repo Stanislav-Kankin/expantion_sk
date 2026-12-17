@@ -45,7 +45,7 @@ func setup(controller: AIController, world: WorldState, commands: GameCommands, 
 func think(economy_idle: bool) -> void:
 	last_action = ""
 	_repair()
-	_drive_mcvs()
+	drive_mcvs()
 	var saving: bool = _start_colony()
 	if economy_idle and not saving:
 		_upgrade()
@@ -149,13 +149,14 @@ func _colonies_planned() -> int:
 
 
 ## Мобильные базы: выбрать место, доехать, развернуть.
-func _drive_mcvs() -> void:
+## Есть главная база — место для колонии вокруг неё; нет — ближайшее место вокруг самой машины.
+func drive_mcvs() -> void:
 	for u: Unit in _units.get_units():
 		if u.owner_id != owner_id or not u.def.deploys or u.dead or u.moving:
 			continue
 		var target: Vector2i = _mcv_targets.get(u.id, Vector2i(-1, -1))
 		if target.x < 0:
-			target = _pick_colony_spot()
+			target = _pick_colony_spot(u)
 			if target.x < 0:
 				continue
 			_mcv_targets[u.id] = target
@@ -174,12 +175,18 @@ func _drive_mcvs() -> void:
 ## Место для колонии: по кругу вокруг главной базы на расстоянии colony_distance.
 ## Вся земля в радиусе территории базы — ничья, база туда встаёт, до места есть путь.
 ## Лучше — больше залежей рядом и дальше от врагов. (-1, -1) — места нет.
-func _pick_colony_spot() -> Vector2i:
+## Баз нет — ищем вокруг самой машины, от её места и до дальней границы colony_distance.
+func _pick_colony_spot(mcv: Unit) -> Vector2i:
 	var main: Building = _world.get_storage(owner_id)
-	if main == null:
-		return Vector2i(-1, -1)
 	var base_def: BuildingDef = GameData.get_building(BASE_ID)
 	var dist_range: Array = GameData.ai_growth.get("colony_distance", [25, 35])
+	var center: Vector2 = mcv.pos
+	var from_cell: Vector2i = Vector2i(mcv.pos.round())
+	var d_min: int = 0
+	if main != null:
+		center = main.get_center()
+		from_cell = main.cell
+		d_min = int(dist_range[0])
 	var res_radius: int = int(GameData.ai_growth.get("colony_resource_radius", 10))
 	var land_radius: int = ceili(base_def.territory_radius)
 	var enemies: Array[Vector2] = []
@@ -187,8 +194,7 @@ func _pick_colony_spot() -> Vector2i:
 		if b.def.capturable and _world.is_enemy(owner_id, b.owner_id):
 			enemies.append(b.get_center())
 	var scored: Array = []  # [очки, клетка]
-	var center: Vector2 = main.get_center()
-	for d: int in range(int(dist_range[0]), int(dist_range[1]) + 1, 5):
+	for d: int in range(d_min, int(dist_range[1]) + 1, 5):
 		for i: int in COLONY_DIRECTIONS:
 			var c: Vector2i = Vector2i((center + Vector2.from_angle(TAU * i / COLONY_DIRECTIONS) * d).round())
 			@warning_ignore("integer_division")
@@ -206,7 +212,7 @@ func _pick_colony_spot() -> Vector2i:
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for k: int in mini(COLONY_PATH_CHECKS, scored.size()):
 		var c: Vector2i = scored[k][1]
-		if _pathfinder == null or not _pathfinder.find_path_to_adjacent(main.cell, c).is_empty():
+		if c == from_cell or _pathfinder == null or not _pathfinder.find_path_to_adjacent(from_cell, c).is_empty():
 			return c
 	return Vector2i(-1, -1)
 

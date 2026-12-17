@@ -36,6 +36,15 @@ var height: int = 0
 var match_settings: MatchSettings = null
 ## Игровое время партии в секундах (идёт с учётом паузы и ускорения). Сохраняется.
 var play_time: float = 0.0
+## Итоги партии по фракциям: owner_id -> {ключ: число}. Ключи — STAT_*. Сохраняются.
+var match_stats: Dictionary[int, Dictionary] = {}
+
+const STAT_BASES_CAPTURED: String = "bases_captured"
+const STAT_BASES_LOST: String = "bases_lost"
+const STAT_UNITS_KILLED: String = "units_killed"
+const STAT_UNITS_LOST: String = "units_lost"
+const STAT_BUILDINGS_DESTROYED: String = "buildings_destroyed"
+const STAT_BUILDINGS_LOST: String = "buildings_lost"
 
 var _buildings: Dictionary[int, Building] = {}
 var _next_building_id: int = 1
@@ -574,6 +583,18 @@ func load_deposits(data: Array) -> void:
 		set_deposit(Vector2i(int(item[0]), int(item[1])), str(item[2]), int(item[3]))
 
 
+func add_match_stat(owner_id: int, key: String, amount: int = 1) -> void:
+	if owner_id == NO_OWNER or amount == 0:
+		return
+	if not match_stats.has(owner_id):
+		match_stats[owner_id] = {}
+	match_stats[owner_id][key] = int(match_stats[owner_id].get(key, 0)) + amount
+
+
+func get_match_stat(owner_id: int, key: String) -> int:
+	return int(match_stats.get(owner_id, {}).get(key, 0))
+
+
 ## Здания, склады, голод, приоритеты. Территория не сохраняется — пересчитывается из зданий.
 func save_state() -> Dictionary:
 	var buildings: Array = []
@@ -614,7 +635,14 @@ func save_state() -> Dictionary:
 			ids_order.append(b.id)
 		storage_order[str(owner_id)] = ids_order
 	return {"buildings": buildings, "stores": stores, "priorities": priorities, "hungry": hungry,
-		"storage_order": storage_order, "play_time": play_time}
+		"storage_order": storage_order, "play_time": play_time, "match_stats": _stats_to_save()}
+
+
+func _stats_to_save() -> Dictionary:
+	var result: Dictionary = {}
+	for owner_id: int in match_stats:
+		result[str(owner_id)] = match_stats[owner_id].duplicate()
+	return result
 
 
 ## Восстановить мир. Здания ставятся обычным путём (с сигналами — системы сами их подхватят),
@@ -622,6 +650,13 @@ func save_state() -> Dictionary:
 func load_state(data: Dictionary) -> Dictionary:
 	_loading = true
 	play_time = float(data.get("play_time", 0.0))
+	match_stats.clear()
+	var saved_stats: Dictionary = data.get("match_stats", {})
+	for key: String in saved_stats:
+		var counts: Dictionary = {}
+		for stat: String in saved_stats[key]:
+			counts[stat] = int(saved_stats[key][stat])
+		match_stats[int(key)] = counts
 	var id_map: Dictionary = {}
 	for bd: Dictionary in data.get("buildings", []):
 		var def: BuildingDef = GameData.get_building(str(bd["def"]))
