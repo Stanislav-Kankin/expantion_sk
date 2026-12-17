@@ -71,3 +71,19 @@ func find_path_to_adjacent(from: Vector2i, goal: Vector2i) -> Array[Vector2i]:
 	if path.size() > 1:
 		path.remove_at(path.size() - 1)  # последний шаг — в саму цель, его не делаем
 	return path
+
+
+## Можно ли дойти от from до клетки рядом с goal, если клетки block заняты (для проверки места
+## под будущее здание). Сетка временно меняется и сразу восстанавливается.
+func can_reach_with_block(from: Vector2i, goal: Vector2i, block: Rect2i) -> bool:
+	var changed: Array[Vector2i] = []
+	for y: int in range(block.position.y, block.end.y):
+		for x: int in range(block.position.x, block.end.x):
+			var cell: Vector2i = Vector2i(x, y)
+			if _astar.is_in_boundsv(cell) and not _astar.is_point_solid(cell):
+				_astar.set_point_solid(cell, true)
+				changed.append(cell)
+	var ok: bool = not find_path_to_adjacent(from, goal).is_empty()
+	for cell: Vector2i in changed:
+		_astar.set_point_solid(cell, false)
+	return ok

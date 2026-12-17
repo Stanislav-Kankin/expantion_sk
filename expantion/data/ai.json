@@ -1,15 +1,25 @@
 {
 	"_note": "ИИ-противники (этап 7). Решение автора: три уровня сложности. ИИ меняет мир только через GameCommands, как игрок.",
 	"default_difficulty": "normal",
-	"_note_difficulties": "think_interval — раз во сколько игровых секунд ИИ принимает решение; max_sites — сколько строек он ведёт одновременно",
-	"_todo_difficulties": "TODO: баланс — все параметры сложности черновые",
+	"_note_difficulties": "think_interval — раз во сколько игровых секунд ИИ принимает решение; max_sites — сколько строек он ведёт одновременно; attack_squad — сколько стрелков собрать для атаки; first_attack_minute — не нападать раньше этой минуты игры",
+	"_todo_difficulties": "TODO: баланс — все параметры сложности черновые (пример из плана этапа 7: лёгкий — 4 стрелка не раньше 8 минут, сложный — 8 стрелков с 4-й минуты)",
 	"difficulties": [
-		{"id": "easy", "name": "Лёгкий", "think_interval": 3.0, "max_sites": 1},
-		{"id": "normal", "name": "Обычный", "think_interval": 2.0, "max_sites": 2},
-		{"id": "hard", "name": "Сложный", "think_interval": 1.0, "max_sites": 3}
+		{"id": "easy", "name": "Лёгкий", "think_interval": 3.0, "max_sites": 1, "attack_squad": 4, "first_attack_minute": 8},
+		{"id": "normal", "name": "Обычный", "think_interval": 2.0, "max_sites": 2, "attack_squad": 6, "first_attack_minute": 6},
+		{"id": "hard", "name": "Сложный", "think_interval": 1.0, "max_sites": 3, "attack_squad": 8, "first_attack_minute": 4}
 	],
+	"military": {
+		"_note": "Армия ИИ: нанимает unit, пока армия меньше лимита казарм и после найма на складе остаётся не меньше food_reserve пищи. Свободные стрелки ждут у базы в rally_distance клеток в сторону ближайшего врага. Здания с place: front в порядке застройки ставятся в front_distance клеток от главной базы в сторону ближайшего врага.",
+		"_todo": "TODO: баланс — запас пищи и расстояния черновые",
+		"unit": "rifleman",
+		"_note_priorities": "Порядок приоритетов работ ИИ (пусто — как у игрока по умолчанию). Армию выше мусора не ставить: без мусорщиков дома переполняются и перестают расти",
+		"job_priorities": [],
+		"food_reserve": 30,
+		"rally_distance": 6,
+		"front_distance": 8
+	},
 	"economy": {
-		"_note": "Порядок застройки: шаг выполнен, когда у фракции не меньше count зданий этого типа (стройки тоже считаются; стартовые 2 дома входят в счёт). После списка: ферма, если ферм меньше чем жители / residents_per_farm (или голод); дом, если дома заполнены, а свободных рук меньше порога роста (до max_houses).",
+		"_note": "Порядок застройки: place: front — ставить в сторону ближайшего врага (см. military). Шаг выполнен, когда у фракции не меньше count зданий этого типа (стройки тоже считаются; стартовые 2 дома входят в счёт). После списка: ферма, если ферм меньше чем жители / residents_per_farm (или голод); дом, если дома заполнены, а свободных рук меньше порога роста (до max_houses).",
 		"_todo": "TODO: баланс — порядок, количества, max_houses, residents_per_farm (житель ест 1 пищу в 60 с, ферма даёт 3 за 5 с — около 36 жителей) черновые",
 		"build_order": [
 			{"building": "power_station", "count": 1},
@@ -17,6 +27,7 @@
 			{"building": "lumberjack", "count": 1},
 			{"building": "quarry", "count": 1},
 			{"building": "house", "count": 3},
+			{"building": "barracks", "count": 1},
 			{"building": "landfill", "count": 1},
 			{"building": "farm", "count": 2},
 			{"building": "lumberjack", "count": 2},
@@ -24,6 +35,8 @@
 			{"building": "house", "count": 5},
 			{"building": "iron_mine", "count": 1},
 			{"building": "warehouse", "count": 1},
+			{"building": "lighthouse", "count": 1, "place": "front"},
+			{"building": "tower", "count": 1, "place": "front"},
 			{"building": "farm", "count": 3},
 			{"building": "house", "count": 7},
 			{"building": "lumberjack", "count": 3},
@@ -31,6 +44,9 @@
 			{"building": "prospectors", "count": 1},
 			{"building": "farm", "count": 4},
 			{"building": "landfill", "count": 2},
+			{"building": "barracks", "count": 2},
+			{"building": "lighthouse", "count": 2, "place": "front"},
+			{"building": "tower", "count": 2, "place": "front"},
 			{"building": "house", "count": 10}
 		],
 		"max_houses": 20,

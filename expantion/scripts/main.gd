@@ -217,7 +217,8 @@ func _create_ai() -> void:
 		ai.name = "AI_%d" % f.id
 		add_child(ai)
 		var interval: float = float(GameData.get_difficulty(f.difficulty).get("think_interval", 2.0))
-		ai.setup(f.id, _world, _commands, _population, f.difficulty, interval * (i + 1) / (ai_factions.size() + 1))
+		ai.setup(f.id, _world, _commands, _population, _units, _pathfinder, f.difficulty,
+			interval * (i + 1) / (ai_factions.size() + 1))
 		_ai.append(ai)
 
 

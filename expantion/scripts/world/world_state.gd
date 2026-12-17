@@ -34,6 +34,8 @@ var width: int = 0
 var height: int = 0
 ## Настройки партии: фракции и команды (союзы). Задаёт main до расстановки.
 var match_settings: MatchSettings = null
+## Игровое время партии в секундах (идёт с учётом паузы и ускорения). Сохраняется.
+var play_time: float = 0.0
 
 var _buildings: Dictionary[int, Building] = {}
 var _next_building_id: int = 1
@@ -69,6 +71,10 @@ var _obstacles: Dictionary[Vector2i, String] = {}
 func setup(map_width: int, map_height: int) -> void:
 	width = map_width
 	height = map_height
+
+
+func _process(delta: float) -> void:
+	play_time += GameTime.scaled(delta)
 
 
 func is_in_bounds(cell: Vector2i) -> bool:
@@ -608,13 +614,14 @@ func save_state() -> Dictionary:
 			ids_order.append(b.id)
 		storage_order[str(owner_id)] = ids_order
 	return {"buildings": buildings, "stores": stores, "priorities": priorities, "hungry": hungry,
-		"storage_order": storage_order}
+		"storage_order": storage_order, "play_time": play_time}
 
 
 ## Восстановить мир. Здания ставятся обычным путём (с сигналами — системы сами их подхватят),
 ## потом поверх записываются сохранённые поля. Возвращает: старый id -> новое здание.
 func load_state(data: Dictionary) -> Dictionary:
 	_loading = true
+	play_time = float(data.get("play_time", 0.0))
 	var id_map: Dictionary = {}
 	for bd: Dictionary in data.get("buildings", []):
 		var def: BuildingDef = GameData.get_building(str(bd["def"]))
