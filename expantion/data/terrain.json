@@ -1,0 +1,24 @@
+{
+	"_note": "Графика земли (этап 8, графика из набора Kenney Medieval RTS, лицензия CC0 — см. assets/terrain/LICENSE_kenney_medieval-rts.txt). tile_px — размер исходной картинки клетки (Retina-версии 128×128); на экране клетка остаётся cell_size из game_config. Каждая запись — список вариантов: клетка берёт вариант по своим координатам (одинаково при каждой загрузке). Вариант — строка (путь к плитке) или {base, overlay}: плитка-основа и картинка поверх неё по центру (валуны на траве). tint — подкраска всей плитки, overlay_scale — во сколько раз увеличить картинку поверх, overlay_tint — подкраска картинки поверх (золото — жёлтым, чтобы отличалось от камня). Всё необязательно.",
+	"tile_px": 128,
+	"ground": ["res://assets/terrain/grass_1.png", "res://assets/terrain/grass_2.png"],
+	"deposits": {
+		"forest": ["res://assets/terrain/forest_1.png", "res://assets/terrain/forest_2.png"],
+		"stone": [
+			{"base": "res://assets/terrain/grass_1.png", "overlay": "res://assets/terrain/rock_stone_1.png", "overlay_scale": 1.6},
+			{"base": "res://assets/terrain/grass_2.png", "overlay": "res://assets/terrain/rock_stone_2.png", "overlay_scale": 1.6}
+		],
+		"iron": [
+			{"base": "res://assets/terrain/grass_1.png", "overlay": "res://assets/terrain/rock_iron_1.png", "overlay_scale": 1.6},
+			{"base": "res://assets/terrain/grass_2.png", "overlay": "res://assets/terrain/rock_iron_2.png", "overlay_scale": 1.6}
+		],
+		"gold": [
+			{"base": "res://assets/terrain/grass_1.png", "overlay": "res://assets/terrain/rock_gold_1.png", "overlay_scale": 1.6, "overlay_tint": "#ffd34d"},
+			{"base": "res://assets/terrain/grass_2.png", "overlay": "res://assets/terrain/rock_gold_2.png", "overlay_scale": 1.6, "overlay_tint": "#ffd34d"}
+		]
+	},
+	"obstacles": {
+		"ravine": [{"base": "res://assets/terrain/dirt.png", "tint": "#9a8a7a"}],
+		"rubble": [{"base": "res://assets/terrain/gravel.png", "overlay": "res://assets/terrain/rubble_rocks.png", "overlay_scale": 2.5}]
+	}
+}

@@ -3,7 +3,8 @@ extends Node2D
 ## Рисует территорию фракций: полупрозрачная заливка + граница.
 ## Перерисовка только при изменении территории — Godot кэширует результат _draw().
 
-const FILL_ALPHA: float = 0.18
+## Заливка слабая: с графикой земли сильная заливка перекрашивала траву (граница видна по линии).
+const FILL_ALPHA: float = 0.08
 const BORDER_WIDTH: float = 2.0
 const NEIGHBORS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 

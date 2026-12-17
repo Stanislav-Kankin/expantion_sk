@@ -8,6 +8,7 @@ const JOBS_PATH: String = "res://data/job_categories.json"
 const UNITS_PATH: String = "res://data/units.json"
 const RESEARCH_PATH: String = "res://data/research.json"
 const AI_PATH: String = "res://data/ai.json"
+const TERRAIN_PATH: String = "res://data/terrain.json"
 
 var _buildings: Dictionary[String, BuildingDef] = {}
 ## id ресурсов в порядке показа в интерфейсе.
@@ -35,6 +36,8 @@ var ai_economy: Dictionary = {}
 var ai_military: Dictionary = {}
 ## Блок growth из data/ai.json: ремонт, улучшения, колонии.
 var ai_growth: Dictionary = {}
+## Графика земли, залежей и препятствий (data/terrain.json). Только для отображения.
+var terrain: Dictionary = {}
 
 
 func _init() -> void:
@@ -64,6 +67,7 @@ func _init() -> void:
 	for research_id: String in research:
 		_research[research_id] = ResearchDef.from_dict(research_id, research[research_id])
 	_load_obstacles()
+	terrain = _load_json(TERRAIN_PATH)
 	var ai: Dictionary = _load_json(AI_PATH)
 	for d: Dictionary in ai.get("difficulties", []):
 		difficulty_ids.append(str(d["id"]))
