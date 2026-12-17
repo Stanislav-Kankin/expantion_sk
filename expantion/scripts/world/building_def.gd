@@ -10,6 +10,8 @@ var size: Vector2i = Vector2i.ONE
 var territory_radius: float = 0.0
 var cost: Dictionary[String, int] = {}
 var buildable: bool = false
+## Вкладка меню «Строить» (build_groups в game_config).
+var group: String = ""
 var color: Color = Color.WHITE
 ## Секунды стройки после доставки всех ресурсов.
 var build_time: float = 0.0
@@ -29,6 +31,8 @@ var housing_limit: int = 0
 var work_radius: float = 0.0
 ## Секунды добычи одной ходки.
 var work_time: float = 0.0
+## Сколько добытчик берёт с залежи за ходку (0 — общее значение workers/carry_amount).
+var work_carry: int = 0
 ## Условие места: в радиусе required_radius должна быть залежь required_deposit ("" — условия нет).
 ## Лесоруб — только у леса, каменоломня — у камня; позже рыбак — у воды.
 var required_deposit: String = ""
@@ -178,6 +182,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	for res_id: String in raw_cost:
 		def.cost[res_id] = int(raw_cost[res_id])
 	def.buildable = bool(d.get("buildable", false))
+	def.group = str(d.get("group", ""))
 	def.color = Color.from_string(str(d.get("color", "#ffffff")), Color.WHITE)
 	def.build_time = float(d.get("build_time", 0))
 	def.is_storage = bool(d.get("is_storage", false))
@@ -191,6 +196,7 @@ static func from_dict(def_id: String, d: Dictionary) -> BuildingDef:
 	def.housing_limit = int(housing.get("limit", 0))
 	def.work_radius = float(d.get("work_radius", 0))
 	def.work_time = float(d.get("work_time", 0))
+	def.work_carry = int(d.get("work_carry", 0))
 	def.needs_power = bool(d.get("needs_power", true))
 	def.power_radius = float(d.get("power_radius", 0))
 	var prod: Dictionary = d.get("produces", {})

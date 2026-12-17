@@ -23,6 +23,10 @@ var _population: PopulationSystem
 var _speed_buttons: Array[Button] = []
 var _resource_labels: Dictionary[String, Label] = {}
 var _build_buttons: Dictionary[String, Button] = {}
+var _build_tab_buttons: Dictionary[String, Button] = {}
+## Открытая вкладка меню «Строить».
+var _build_group: String = ""
+var _build_empty_label: Label = Label.new()
 var _toast_tween: Tween
 ## Клетка, о которой показываем сводку (последний тап вне режима стройки).
 var _selected_cell: Vector2i = Vector2i.ZERO
@@ -43,6 +47,8 @@ var _mission_label: Label
 @onready var _cell_label: Label = %CellLabel
 @onready var _resource_bar: HBoxContainer = %ResourceBar
 @onready var _build_menu: GridContainer = %BuildMenu
+## Вкладки меню «Строить» (группы зданий из данных).
+@onready var _build_tabs: HBoxContainer = %BuildTabs
 @onready var _build_button: Button = %BuildButton
 @onready var _build_panel: PanelContainer = %BuildPanel
 @onready var _rotate_button: Button = %RotateButton
@@ -116,6 +122,23 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 		button.pressed.connect(_on_build_button.bind(def.id))
 		_build_menu.add_child(button)
 		_build_buttons[def.id] = button
+	_build_empty_label.text = "Пока пусто"
+	_build_empty_label.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
+	_build_menu.add_child(_build_empty_label)
+	# ButtonGroup — нажатой может быть только одна вкладка (как радиокнопки).
+	var tab_group: ButtonGroup = ButtonGroup.new()
+	for g: Variant in GameData.get_build_groups():
+		var tab: Button = _make_button(str(g["name"]), Vector2(150, 52), SMALL_FONT_SIZE)
+		tab.toggle_mode = true
+		tab.button_group = tab_group
+		# Выбранная вкладка — жёлтым текстом.
+		for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+			tab.add_theme_color_override(state, Color(1.0, 0.85, 0.3))
+		tab.pressed.connect(_show_build_group.bind(str(g["id"])))
+		_build_tabs.add_child(tab)
+		_build_tab_buttons[str(g["id"])] = tab
+	if not _build_tab_buttons.is_empty():
+		_show_build_group(_build_tab_buttons.keys()[0])
 
 	_build_button.toggled.connect(func(on: bool) -> void: _build_panel.visible = on)
 	_world.building_removed.connect(func(_b: Building) -> void:
@@ -138,6 +161,21 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	_build.ghost_changed.connect(_refresh_build)
 	_refresh_resources()
 	_refresh_build()
+
+
+## Показать в меню «Строить» только здания одной вкладки.
+func _show_build_group(group_id: String) -> void:
+	_build_group = group_id
+	var any: bool = false
+	for def_id: String in _build_buttons:
+		var shown: bool = GameData.get_building(def_id).group == group_id
+		_build_buttons[def_id].visible = shown
+		any = any or shown
+	_build_empty_label.visible = not any
+	if _build_tab_buttons.has(group_id):
+		_build_tab_buttons[group_id].set_pressed_no_signal(true)
+	# Панель снизу по центру — после смены содержимого пересчитываем её размер.
+	_build_panel.reset_size()
 
 
 ## Армия: счётчик, выделение и найм. Вызывается из main после setup.

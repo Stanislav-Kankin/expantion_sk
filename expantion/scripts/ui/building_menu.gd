@@ -85,7 +85,7 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 	_icon_row = row
 	for entry: Array in [["demolish", ActionIcon.Kind.DEMOLISH], ["repair", ActionIcon.Kind.REPAIR],
 			["upgrade", ActionIcon.Kind.UPGRADE], ["train", ActionIcon.Kind.TRAIN],
-			["storage", ActionIcon.Kind.STORAGE]]:
+			["storage", ActionIcon.Kind.STORAGE], ["urgent", ActionIcon.Kind.URGENT]]:
 		var icon: ActionIcon = ActionIcon.new(entry[1])
 		icon.pressed.connect(_on_icon.bind(str(entry[0])))
 		row.add_child(icon)
@@ -144,6 +144,11 @@ func _place_over_building() -> void:
 
 
 func _on_icon(section: String) -> void:
+	# «Срочно» — переключатель без панели.
+	if section == "urgent":
+		_report(_commands.set_site_urgent(WorldState.PLAYER_ID, _building, not _building.urgent))
+		refresh()
+		return
 	_section = "" if _section == section else section
 	_demolish_confirm = false
 	refresh()
@@ -162,15 +167,16 @@ func refresh() -> void:
 	var can_train: bool = b.constructed and not b.def.trains.is_empty()
 	var available: Dictionary[String, bool] = {"demolish": can_demolish, "repair": can_repair,
 		"upgrade": can_upgrade, "train": can_train,
-		"storage": b.constructed and b.def.warehouse_capacity > 0}
+		"storage": b.constructed and b.def.warehouse_capacity > 0, "urgent": not b.constructed}
 	for key: String in _icons:
 		var icon: ActionIcon = _icons[key]
 		icon.visible = (key != "train" or not b.def.trains.is_empty()) \
-			and (key != "storage" or b.def.warehouse_capacity > 0)  # «солдат» — у казармы, «ящик» — у склада
+			and (key != "storage" or b.def.warehouse_capacity > 0) \
+			and (key != "urgent" or not b.constructed)  # «солдат» — у казармы, «ящик» — у склада, «!» — у стройки
 		icon.disabled = not available[key]
 		if not available[key] and _section == key:
 			_section = ""
-		icon.set_pressed_no_signal(_section == key)
+		icon.set_pressed_no_signal(b.urgent if key == "urgent" else _section == key)
 		icon.queue_redraw()
 	_detail_panel.visible = _section != ""
 	_demolish_button.visible = _section == "demolish"

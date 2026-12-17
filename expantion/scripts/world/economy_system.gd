@@ -254,16 +254,20 @@ func _find_job(w: Worker) -> void:
 			_go_home_if_away(w)
 
 
-## Носильщик ищет стройку (в порядке постановки), которой нужен ресурс, и берёт его
+## Носильщик ищет стройку (сначала срочные, внутри — в порядке постановки), которой нужен ресурс, и берёт его
 ## в ближайшем к стройке хранилище, где он есть: на базе или на складе.
 ## Ресурс снимается со счёта сразу (бронь), рабочий идёт за ним, потом на стройку.
 func _find_carrier_job(w: Worker) -> void:
 	var base: Building = w.home  # носильщик приписан к своей базе (их может быть несколько)
 	if base == null or not _world.has_building(base):
 		return
+	var urgent_first: Array[Building] = []
+	var normal: Array[Building] = []
 	for site: Building in _world.get_sites():
-		if site.owner_id != w.owner_id:
-			continue
+		if site.owner_id == w.owner_id:
+			(urgent_first if site.urgent else normal).append(site)
+	urgent_first.append_array(normal)
+	for site: Building in urgent_first:
 		for res_id: String in site.def.cost:
 			var need: int = site.get_remaining_need(res_id)
 			if need <= 0:
@@ -434,7 +438,8 @@ func _finish_extraction(w: Worker) -> void:
 	_reserved_deposits.erase(w.goal_cell)
 	var dep_id: String = _world.get_deposit_id(w.goal_cell)
 	var res_id: String = GameData.get_deposit(dep_id).resource if dep_id != "" else ""
-	var taken: int = _world.take_from_deposit(w.goal_cell, _carry_amount)
+	var carry: int = w.home.def.work_carry if w.home != null and w.home.def.work_carry > 0 else _carry_amount
+	var taken: int = _world.take_from_deposit(w.goal_cell, carry)
 	if taken > 0:
 		w.carry_res = res_id
 		w.carry_amount = taken

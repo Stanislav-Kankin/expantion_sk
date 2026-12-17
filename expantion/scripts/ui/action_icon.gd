@@ -3,12 +3,13 @@ extends Button
 ## Квадратная кнопка с иконкой, нарисованной кодом (своей графики пока нет — этап 8).
 ## Неактивная — серая.
 
-enum Kind { DEMOLISH, REPAIR, UPGRADE, TRAIN, STORAGE }
+enum Kind { DEMOLISH, REPAIR, UPGRADE, TRAIN, STORAGE, URGENT }
 
 const SIZE: Vector2 = Vector2(64, 64)
 const ACTIVE: Color = Color(0.95, 0.95, 0.9)
 const INACTIVE: Color = Color(0.45, 0.45, 0.45)
 const DOLLAR: Color = Color(0.45, 0.9, 0.4)
+const URGENT_ON: Color = Color(1.0, 0.6, 0.15)
 
 var kind: Kind = Kind.DEMOLISH
 
@@ -52,6 +53,15 @@ func _draw() -> void:
 			draw_circle(mid + Vector2(0, -s * 0.2), s * 0.1, c)
 			draw_rect(Rect2(mid.x - s * 0.11, mid.y - s * 0.08, s * 0.22, s * 0.32), c)
 			draw_line(mid + Vector2(s * 0.08, s * 0.2), mid + Vector2(s * 0.26, -s * 0.3), c, 3.0)
+		Kind.URGENT:
+			# «Срочно»: восклицательный знак в круге; включено — оранжевый круг.
+			if button_pressed and not disabled:
+				draw_circle(mid, s * 0.34, URGENT_ON)
+			else:
+				draw_arc(mid, s * 0.34, 0.0, TAU, 32, c, 3.0)
+			var ink: Color = Color(0.1, 0.1, 0.1) if button_pressed and not disabled else c
+			draw_rect(Rect2(mid.x - 3, mid.y - s * 0.22, 6, s * 0.28), ink)
+			draw_circle(mid + Vector2(0, s * 0.17), 3.5, ink)
 		Kind.STORAGE:
 			# Ящик с крышкой и стрелкой внутрь — «принимать ресурсы».
 			draw_rect(Rect2(mid.x - s * 0.26, mid.y - s * 0.05, s * 0.52, s * 0.3), c, false, 3.0)

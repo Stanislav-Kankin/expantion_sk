@@ -77,6 +77,11 @@ func get_building(def_id: String) -> BuildingDef:
 
 
 ## Здания, которые можно выбрать в меню стройки (в порядке из файла).
+## Вкладки меню «Строить»: [{id, name}] в порядке показа.
+func get_build_groups() -> Array:
+	return Config.get_value("build_groups/list", [])
+
+
 func get_buildable() -> Array[BuildingDef]:
 	var result: Array[BuildingDef] = []
 	for def: BuildingDef in _buildings.values():

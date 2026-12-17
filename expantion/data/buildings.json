@@ -81,6 +81,7 @@
 				"stone": 10
 			},
 			"buildable": true,
+			"group": "economy",
 			"color": "#b0703c",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
@@ -104,6 +105,7 @@
 				"stone": 25
 			},
 			"buildable": true,
+			"group": "economy",
 			"color": "#f2d13d",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
@@ -128,6 +130,7 @@
 				"stone": 5
 			},
 			"buildable": true,
+			"group": "economy",
 			"color": "#c8b560",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
@@ -138,9 +141,9 @@
 				"slots": 1
 			},
 			"produces": {
-				"_note": "Автор: еды втрое больше (было 1 за 5 с). Утроено количество за цикл, а не время, — так дорога до склада не съедает прибавку",
+				"_note": "Автор: еды втрое больше (было 1 за 5 с). Утроено количество за цикл, а не время, — так дорога до склада не съедает прибавку. Этап 8 (автор): пищи стало слишком много — 2 за 5 с",
 				"resource": "food",
-				"amount": 3,
+				"amount": 2,
 				"time": 5
 			}
 		},
@@ -154,6 +157,7 @@
 				"wood": 10
 			},
 			"buildable": true,
+			"group": "extraction",
 			"color": "#6b8e3d",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
@@ -161,7 +165,9 @@
 			"hp": 150,
 			"extracts": "forest",
 			"work_radius": 6,
-			"work_time": 3,
+			"_note_work": "Решение автора (этап 8): 4 за ходку, добыча 1 с (было 1 за ходку и 3 с)",
+			"work_carry": 4,
+			"work_time": 1,
 			"requires_nearby": {
 				"deposit": "forest",
 				"radius": 2
@@ -181,6 +187,7 @@
 				"wood": 10
 			},
 			"buildable": true,
+			"group": "extraction",
 			"color": "#9aa0a6",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
@@ -188,8 +195,9 @@
 			"hp": 150,
 			"extracts": "stone",
 			"work_radius": 6,
-			"_note_work_time": "Решение автора (этап 8): 3 с, как лесопилка (было 5) — камень после цен ×5 стал узким местом",
-			"work_time": 3,
+			"_note_work": "Решение автора (этап 8): 3 за ходку, добыча 1 с (было 1 за ходку; время 5 → 3 → 1 с)",
+			"work_carry": 3,
+			"work_time": 1,
 			"requires_nearby": {
 				"deposit": "stone",
 				"radius": 2
@@ -211,6 +219,7 @@
 				"iron": 2
 			},
 			"buildable": true,
+			"group": "defense",
 			"color": "#e8e8e8",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
@@ -232,6 +241,7 @@
 				"stone": 20
 			},
 			"buildable": true,
+			"group": "economy",
 			"color": "#6e5a4a",
 			"build_time": 5,
 			"_todo_hp": "TODO: баланс — HP черновое",
@@ -256,6 +266,7 @@
 				"stone": 75
 			},
 			"buildable": true,
+			"group": "economy",
 			"needs_power": false,
 			"color": "#8a6a4a",
 			"build_time": 10,
@@ -274,6 +285,7 @@
 				"stone": 50
 			},
 			"buildable": true,
+			"group": "army",
 			"color": "#8a4b3c",
 			"build_time": 10,
 			"upgrade": {"hp": 125, "army": 1, "army_base_half": true},
@@ -298,13 +310,16 @@
 				"stone": 20
 			},
 			"buildable": true,
+			"group": "extraction",
 			"color": "#9c6a52",
 			"build_time": 8,
 			"upgrade": {"hp": 100, "work_time_odd": -0.5, "job_slots_even": 1},
 			"hp": 200,
 			"extracts": "iron",
 			"work_radius": 6,
-			"work_time": 8,
+			"_note_work": "Решение автора (этап 8): 2 за ходку, добыча на 10% быстрее (было 1 за ходку и 8 с)",
+			"work_carry": 2,
+			"work_time": 7.2,
 			"requires_nearby": {
 				"deposit": "iron",
 				"radius": 2
@@ -327,13 +342,16 @@
 				"iron": 2
 			},
 			"buildable": true,
+			"group": "extraction",
 			"color": "#e0c050",
 			"build_time": 8,
 			"upgrade": {"hp": 100, "work_time_odd": -0.5, "job_slots_even": 1},
 			"hp": 100,
 			"extracts": "gold",
 			"work_radius": 6,
-			"work_time": 15,
+			"_note_work": "Решение автора (этап 8): 2 за ходку, добыча на 10% быстрее (было 1 за ходку и 15 с)",
+			"work_carry": 2,
+			"work_time": 13.5,
 			"requires_nearby": {
 				"deposit": "gold",
 				"radius": 2
@@ -355,6 +373,7 @@
 				"iron": 3
 			},
 			"buildable": true,
+			"group": "defense",
 			"color": "#7d6b5d",
 			"build_time": 8,
 			"upgrade": {"hp": 150, "attack_damage": 2},
@@ -372,6 +391,7 @@
 				"stone": 10
 			},
 			"buildable": true,
+			"group": "defense",
 			"needs_power": false,
 			"color": "#5a5a5a",
 			"build_time": 2,

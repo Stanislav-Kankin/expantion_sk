@@ -91,6 +91,17 @@ func set_job_priorities(owner_id: int, order: Array[String]) -> String:
 
 
 ## Можно ли снести здание. "" — можно.
+## Срочная стройка: носильщики обслуживают её раньше остальных. Только своя недостроенная.
+func set_site_urgent(owner_id: int, b: Building, urgent: bool) -> String:
+	if b == null or not _world.has_building(b) or b.owner_id != owner_id:
+		return "Это не наша стройка"
+	if b.constructed:
+		return "Здание уже построено"
+	b.urgent = urgent
+	_world.notify_building_changed(b)
+	return ""
+
+
 func check_demolish(owner_id: int, b: Building) -> String:
 	if b == null or not _world.has_building(b) or b.owner_id != owner_id:
 		return "Это не ваше здание"

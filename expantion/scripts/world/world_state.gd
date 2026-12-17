@@ -614,6 +614,7 @@ func save_state() -> Dictionary:
 			"repair_hp_left": b.repair_hp_left,
 			"stock": b.stock, "accepts": b.accepts,
 			"build_time_override": b.build_time_override, "unpacking": b.unpacking,
+			"urgent": b.urgent,
 		})
 	var stores: Dictionary = {}
 	for owner_id: int in _stores:
@@ -685,6 +686,7 @@ func load_state(data: Dictionary) -> Dictionary:
 		b.depleted_elapsed = float(bd.get("depleted_elapsed", 0))
 		b.build_time_override = float(bd.get("build_time_override", 0))
 		b.unpacking = bool(bd.get("unpacking", false))
+		b.urgent = bool(bd.get("urgent", false))
 		var stock: Dictionary = bd.get("stock", {})
 		for res_id: String in stock:
 			b.stock[res_id] = int(stock[res_id])

@@ -55,6 +55,11 @@ func _draw() -> void:
 		draw_string(font, baseline, b.def.letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color(0.1, 0.1, 0.1, alpha))
 		if not b.constructed:
 			_draw_progress(rect, b)
+			if b.urgent and b.owner_id == WorldState.PLAYER_ID:
+				# Срочная стройка: оранжевый кружок с «!» в левом верхнем углу.
+				var p: Vector2 = rect.position + Vector2(8, 8)
+				draw_circle(p, 7.0, Color(1.0, 0.6, 0.15))
+				draw_string(font, p + Vector2(-3, 5), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.1, 0.1, 0.1))
 		elif b.upgrading:
 			var bar: Rect2 = Rect2(rect.position.x, rect.end.y + 1.0, rect.size.x, BAR_HEIGHT)
 			draw_rect(bar, Color(0, 0, 0, 0.6))
