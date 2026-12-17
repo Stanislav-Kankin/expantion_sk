@@ -3,7 +3,11 @@ extends CanvasLayer
 ## Кнопки крупные — под палец. Списки кнопок строятся из данных (скорости, здания, ресурсы).
 
 const BUTTON_SIZE: Vector2 = Vector2(96, 64)
-const BUILD_BUTTON_SIZE: Vector2 = Vector2(250, 72)
+const BUILD_BUTTON_SIZE: Vector2 = Vector2(330, 84)
+## Картинка здания на кнопке меню «Строить» — не шире стольких точек.
+const BUILD_ICON_SIZE: int = 64
+## Колонок в меню «Строить» (с картинками кнопки шире — 3, а не 4).
+const BUILD_COLUMNS: int = 3
 const WARNING_COLOR: Color = Color(1.0, 0.35, 0.3)
 const FONT_SIZE: int = 24
 const SMALL_FONT_SIZE: int = 18
@@ -120,10 +124,17 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 	for def: BuildingDef in GameData.get_buildable():
 		var text: String = "%s\n%s" % [def.display_name, GameData.format_cost(def.cost)]
 		var button: Button = _make_button(text, BUILD_BUTTON_SIZE, SMALL_FONT_SIZE)
+		# Картинка здания слева (та же, что на карте); текст — справа от неё, длинная цена переносится.
+		button.icon = SpriteCache.get_texture(def.sprite)
+		button.expand_icon = false
+		button.add_theme_constant_override("icon_max_width", BUILD_ICON_SIZE)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.toggle_mode = true
 		button.pressed.connect(_on_build_button.bind(def.id))
 		_build_menu.add_child(button)
 		_build_buttons[def.id] = button
+	_build_menu.columns = BUILD_COLUMNS
 	_build_empty_label.text = "Пока пусто"
 	_build_empty_label.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
 	_build_menu.add_child(_build_empty_label)
@@ -244,6 +255,7 @@ func _add_minimap(camera: CameraController, cell_size: int) -> void:
 	column.alignment = BoxContainer.ALIGNMENT_END
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
+	move_child(column, 0)  # первой — рисуется под меню «Строить» и другими панелями
 	var toggle: Button = _make_button("Карта", Vector2(110, 44), SMALL_FONT_SIZE)
 	toggle.toggle_mode = true
 	toggle.button_pressed = true
