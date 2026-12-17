@@ -5,8 +5,9 @@
 		"gold": {
 			"name": "Золотая жила",
 			"resource": "gold",
-			"amount_min": 20,
-			"amount_max": 50,
+			"_note_amount": "Решение автора (баланс этапа 8): запас 40–100, как у руды (было 20–50 — жилы вырабатывались за минуты)",
+			"amount_min": 40,
+			"amount_max": 100,
 			"color": "#c9a227",
 			"noise_frequency": 0.15,
 			"threshold": 0.55
