@@ -9,6 +9,8 @@ signal message(text: String)
 const SMALL_FONT: int = 18
 ## Сверху экрана — панель HUD (кнопки, ресурсы, сводка). Меню туда не залезает: открывается под зданием.
 const TOP_RESERVED: float = 170.0
+## Размер картинки юнита на кнопке найма, px.
+const TRAIN_ICON_SIZE: int = 56
 
 var _world: WorldState
 var _commands: GameCommands
@@ -189,6 +191,11 @@ func refresh() -> void:
 			_section = ""
 		icon.set_pressed_no_signal(b.urgent if key == "urgent" else _section == key)
 		icon.queue_redraw()
+	# Иконка найма — картинка первого юнита, которого делает здание (казарма — стрелок, завод — танк).
+	var train_icon: ActionIcon = _icons["train"]
+	train_icon.picture = null
+	if not b.def.trains.is_empty():
+		train_icon.picture = SpriteCache.get_texture(GameData.get_unit(b.def.trains[0]).sprite)
 	_detail_panel.visible = _section != ""
 	_demolish_button.visible = _section == "demolish"
 	_repair_box.visible = _section == "repair"
@@ -365,7 +372,13 @@ func _build_train() -> void:
 			if not unit_ids.has(unit_id):
 				unit_ids.append(unit_id)
 	for unit_id: String in unit_ids:
-		var button: Button = _make_button(Vector2(320, 64))
+		var button: Button = _make_button(Vector2(380, 72))
+		# Картинка юнита слева от названия и цены.
+		button.icon = SpriteCache.get_square_texture(GameData.get_unit(unit_id).sprite)
+		button.expand_icon = false
+		button.add_theme_constant_override("icon_max_width", TRAIN_ICON_SIZE)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		button.pressed.connect(func() -> void:
 			_report(_commands.train_unit(WorldState.PLAYER_ID, _building, unit_id)))
 		_train_box.add_child(button)

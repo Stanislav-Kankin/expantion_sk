@@ -1,6 +1,6 @@
 class_name ActionIcon
 extends Button
-## Квадратная кнопка с иконкой, нарисованной кодом (своей графики пока нет — этап 8).
+## Квадратная кнопка с иконкой, нарисованной кодом, или с картинкой (picture).
 ## Неактивная — серая.
 
 enum Kind { DEMOLISH, REPAIR, UPGRADE, TRAIN, STORAGE, URGENT, RESEARCH }
@@ -12,10 +12,13 @@ const DOLLAR: Color = Color(0.45, 0.9, 0.4)
 const URGENT_ON: Color = Color(1.0, 0.6, 0.15)
 
 var kind: Kind = Kind.DEMOLISH
+## Картинка вместо нарисованного значка (например, юнит у иконки найма). null — рисуем кодом.
+var picture: Texture2D = null
 
 
 func _init(icon_kind: Kind = Kind.DEMOLISH) -> void:
 	kind = icon_kind
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size = SIZE
 	focus_mode = Control.FOCUS_NONE
 	toggle_mode = true
@@ -25,6 +28,11 @@ func _draw() -> void:
 	var c: Color = INACTIVE if disabled else ACTIVE
 	var s: float = size.x
 	var mid: Vector2 = size / 2.0
+	if picture != null:
+		# Серая картинка у неактивной кнопки — через modulate.
+		var tint: Color = Color(0.4, 0.4, 0.4, 0.8) if disabled else Color.WHITE
+		SpriteCache.draw_fitted(self, picture, Rect2(Vector2(s, s) * 0.1, Vector2(s, s) * 0.8), tint)
+		return
 	match kind:
 		Kind.DEMOLISH:
 			# Знак доллара.

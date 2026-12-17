@@ -125,7 +125,7 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 		var text: String = "%s\n%s" % [def.display_name, GameData.format_cost(def.cost)]
 		var button: Button = _make_button(text, BUILD_BUTTON_SIZE, SMALL_FONT_SIZE)
 		# Картинка здания слева (та же, что на карте); текст — справа от неё, длинная цена переносится.
-		button.icon = SpriteCache.get_texture(def.sprite)
+		button.icon = SpriteCache.get_square_texture(def.sprite)
 		button.expand_icon = false
 		button.add_theme_constant_override("icon_max_width", BUILD_ICON_SIZE)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT

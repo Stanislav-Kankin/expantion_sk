@@ -6,6 +6,8 @@ extends RefCounted
 ## Нет файла — null, и вид рисует прежний плейсхолдер.
 
 static var _cache: Dictionary[String, Texture2D] = {}
+## Квадратные версии для кнопок: картинка по центру прозрачного квадрата.
+static var _square_cache: Dictionary[String, Texture2D] = {}
 
 
 static func get_texture(path: String) -> Texture2D:
@@ -26,6 +28,26 @@ static func get_texture(path: String) -> Texture2D:
 		texture = ImageTexture.create_from_image(image)
 	_cache[path] = texture
 	return texture
+
+
+## Картинка, дополненная прозрачными полями до квадрата: на кнопках все значки
+## одной ширины, и текст рядом с ними начинается ровно.
+static func get_square_texture(path: String) -> Texture2D:
+	if _square_cache.has(path):
+		return _square_cache[path]
+	var square: Texture2D = null
+	var texture: Texture2D = get_texture(path)
+	if texture != null:
+		var image: Image = texture.get_image()
+		image.clear_mipmaps()
+		var side: int = maxi(image.get_width(), image.get_height())
+		var padded: Image = Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+		padded.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()),
+			Vector2i((side - image.get_width()) / 2, (side - image.get_height()) / 2))
+		padded.generate_mipmaps()
+		square = ImageTexture.create_from_image(padded)
+	_square_cache[path] = square
+	return square
 
 
 ## Нарисовать картинку в прямоугольник с сохранением пропорций, по центру.
