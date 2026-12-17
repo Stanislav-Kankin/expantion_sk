@@ -56,6 +56,7 @@ func setup(id: int, world: WorldState, commands: GameCommands, population: Popul
 	_think_interval = float(diff.get("think_interval", 2.0))
 	_max_sites = int(diff.get("max_sites", 1))
 	_military.setup(id, world, commands, units, diff)
+	_military.controller = self
 	_growth.setup(self, world, commands, units, pathfinder)
 	var order: Array[String] = []
 	for cat: Variant in GameData.ai_military.get("job_priorities", []):

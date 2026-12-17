@@ -21,6 +21,8 @@ var last_action: String = ""
 
 var _world: WorldState
 var _commands: GameCommands
+## Нужен, чтобы не ждать ресурс, которого фракция вообще не добывает. Задаёт AIController.
+var controller: AIController
 var _units: UnitSystem
 var _squad_size: int = 6
 ## Ресурсы, отложенные ростом (на мобильную базу), — на найм их не тратим. Задаёт AIController.
@@ -67,22 +69,61 @@ func think() -> void:
 
 # --- Найм ---
 
+## Найм по составу армии (army_mix): в каждом здании найма — юнит, которого меньше всего
+## относительно его веса. Не хватает ресурсов на него — здание ждёт (копим), а не нанимает дешёвых.
 func _train() -> void:
 	var mil: Dictionary = GameData.ai_military
-	var unit_id: String = str(mil.get("unit", "rifleman"))
-	var def: UnitDef = GameData.get_unit(unit_id)
-	if def == null:
-		return
+	var mix: Dictionary = mil.get("army_mix", {})
+	if mix.is_empty():
+		mix = {str(mil.get("unit", "rifleman")): 1}
 	var store: ResourceStore = _world.get_store(owner_id)
 	var food_reserve: int = int(mil.get("food_reserve", 0))
+	var counts: Dictionary[String, int] = _army_counts()
 	for b: Building in _world.get_buildings():
-		if b.owner_id != owner_id or not b.constructed or not b.def.trains.has(unit_id) or b.train_queue.size() >= 1:
+		if b.owner_id != owner_id or not b.constructed or b.def.trains.is_empty() or b.train_queue.size() >= 1:
 			continue
-		if _commands.check_train_unit(owner_id, b, unit_id) != "":
-			return  # армия заполнена — в других казармах тоже
+		var unit_id: String = _pick_unit(b, mix, counts)
+		if unit_id == "":
+			continue
+		var reason: String = _units.check_train(owner_id, b, unit_id)
+		if reason != "":
+			return  # армия заполнена — в других зданиях тоже
+		var def: UnitDef = GameData.get_unit(unit_id)
 		if not _can_afford_saved(store, def.cost) or store.get_amount("food") - def.cost.get("food", 0) < food_reserve:
-			return
-		_commands.train_unit(owner_id, b, unit_id)
+			continue
+		if _commands.train_unit(owner_id, b, unit_id) == "":
+			counts[unit_id] = counts.get(unit_id, 0) + 1
+
+
+## Юнит для здания: доступный по уровню, с весом, с добываемыми ресурсами, самый «недобранный».
+func _pick_unit(b: Building, mix: Dictionary, counts: Dictionary[String, int]) -> String:
+	var best: String = ""
+	var best_share: float = INF
+	for unit_id: String in b.def.trains:
+		var weight: float = float(mix.get(unit_id, 0))
+		var def: UnitDef = GameData.get_unit(unit_id)
+		if weight <= 0.0 or def == null or not def.army or b.level < def.requires_level:
+			continue
+		if controller != null and controller.lacks_income_for_cost(def.cost):
+			continue
+		var share: float = float(counts.get(unit_id, 0)) / weight
+		if share < best_share:
+			best_share = share
+			best = unit_id
+	return best
+
+
+## Сколько юнитов каждого типа в армии, вместе с очередями найма.
+func _army_counts() -> Dictionary[String, int]:
+	var counts: Dictionary[String, int] = {}
+	for u: Unit in _units.get_units():
+		if u.owner_id == owner_id and not u.dead:
+			counts[u.def.id] = counts.get(u.def.id, 0) + 1
+	for b: Building in _world.get_buildings():
+		if b.owner_id == owner_id:
+			for unit_id: String in b.train_queue:
+				counts[unit_id] = counts.get(unit_id, 0) + 1
+	return counts
 
 
 func _can_afford_saved(store: ResourceStore, cost: Dictionary[String, int]) -> bool:
@@ -134,6 +175,8 @@ func _engage(squad: Array[Unit], enemies: Array) -> void:
 		var best: Unit = null
 		var best_d: float = INF
 		for e: Unit in enemies:
+			if not _can_hit(u, e):
+				continue  # танк не бьёт самолёт, ракетный танк — юнитов, подрывник — никого
 			var d: float = u.pos.distance_squared_to(e.pos)
 			if d < best_d:
 				best_d = d
@@ -207,6 +250,12 @@ func _defense_near(base: Building) -> Building:
 			best_d = d
 			best = b
 	return best
+
+
+func _can_hit(u: Unit, target: Unit) -> bool:
+	if not u.def.targets_units or u.def.explodes:
+		return false
+	return u.def.hits_air if target.def.air else u.def.hits_ground
 
 
 # --- Общее ---

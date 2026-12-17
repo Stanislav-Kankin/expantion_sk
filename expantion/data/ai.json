@@ -13,6 +13,13 @@
 		"_note": "Армия ИИ: нанимает unit, пока армия меньше лимита казарм и после найма на складе остаётся не меньше food_reserve пищи. Свободные стрелки ждут у базы в rally_distance клеток в сторону ближайшего врага. Здания с place: front в порядке застройки ставятся в front_distance клеток от главной базы в сторону ближайшего врага.",
 		"_todo": "TODO: баланс — запас пищи и расстояния черновые",
 		"unit": "rifleman",
+		"_note_army_mix": "Этап 8.5: состав армии — вес каждого юнита. В каждом здании найма ИИ берёт юнита, которого в армии меньше всего относительно веса (среди доступных по уровню здания). Если на него не хватает ресурсов — копит; если ресурса нет вообще (нет добычи) — юнит пропускается. unit — запасной, если состав пуст.",
+		"_todo_army_mix": "TODO: баланс — веса черновые",
+		"army_mix": {
+			"rifleman": 4, "grenadier": 2, "machinegunner": 2, "demolisher": 1,
+			"motorcycle": 1, "tank": 2, "heavy_tank": 1, "rocket_tank": 1,
+			"fighter": 1, "bomber": 1, "airship": 1
+		},
 		"_note_priorities": "Порядок приоритетов работ ИИ (пусто — как у игрока по умолчанию). Армию выше мусора не ставить: без мусорщиков дома переполняются и перестают расти",
 		"job_priorities": [],
 		"food_reserve": 30,
@@ -23,7 +30,10 @@
 		"_note": "Рост ИИ (7.5). Ремонт: здание с HP ниже repair_below от полного чинится на сколько хватает ресурсов (база первой, потом стреляющие). Улучшения — только когда по порядку застройки строить нечего: сначала база, потом здания по upgrade_order (не выше уровня базы), по одному за раз. Колония: когда строить нечего, главная база не ниже colony_min_base_level и колоний меньше max_colonies — мобильная база едет на ничью землю в colony_distance клеток от главной (больше залежей в colony_resource_radius, дальше от врагов) и разворачивается.",
 		"_todo": "TODO: баланс — все значения черновые",
 		"repair_below": 0.7,
-		"upgrade_order": ["barracks", "tower", "lighthouse", "iron_mine", "lumberjack", "quarry", "prospectors", "farm", "power_station", "landfill", "house", "warehouse", "wall"],
+		"_note_research": "Этап 8.5: порядок исследований. Свободное здание развития берёт первое доступное из списка (требования выполнены, ресурсы есть с учётом строек и накоплений).",
+		"_todo_research": "TODO: баланс — порядок черновой",
+		"research_order": ["extraction_1", "infantry_damage_1", "growth_1", "defense_hp_1", "infantry_armor_1", "garbage_1", "vehicle_hp_1", "rifle_range_1", "house_limit_1", "power_radius_1"],
+		"upgrade_order": ["barracks", "factory", "anti_air", "tower", "lighthouse", "iron_mine", "lumberjack", "quarry", "prospectors", "farm", "power_station", "landfill", "house", "warehouse", "wall"],
 		"colony_min_base_level": 2,
 		"max_colonies": 2,
 		"colony_distance": [25, 35],
@@ -31,6 +41,7 @@
 	},
 	"economy": {
 		"_note": "Порядок застройки: place: front — ставить в сторону ближайшего врага (см. military). Шаг выполнен, когда у фракции не меньше count зданий этого типа (стройки тоже считаются; стартовые 2 дома входят в счёт). После списка: ферма, если ферм меньше чем жители / residents_per_farm (или голод); дом, если дома заполнены, а свободных рук меньше порога роста (до max_houses).",
+		"_note_stage8": "Этап 8.5: после прежнего списка — здания развития, завод, аэродром и ПВО (черновой порядок).",
 		"_todo": "TODO: баланс — порядок, количества, max_houses, residents_per_farm (житель ест 1 пищу в 60 с, ферма даёт 2 за 5 с — по прогонам одна кормит 10–16 жителей, улучшенная больше; ИИ — одна на 11) черновые",
 		"build_order": [
 			{"building": "power_station", "count": 1},
@@ -58,7 +69,18 @@
 			{"building": "barracks", "count": 2},
 			{"building": "lighthouse", "count": 2, "place": "front"},
 			{"building": "tower", "count": 2, "place": "front"},
-			{"building": "house", "count": 10}
+			{"building": "house", "count": 10},
+			{"building": "forge", "count": 1},
+			{"building": "anti_air", "count": 1, "place": "front"},
+			{"building": "laboratory", "count": 1},
+			{"building": "factory", "count": 1},
+			{"building": "library", "count": 1},
+			{"building": "iron_mine", "count": 2},
+			{"building": "workshop", "count": 1},
+			{"building": "airfield", "count": 1},
+			{"building": "anti_air", "count": 2, "place": "front"},
+			{"building": "barracks", "count": 3},
+			{"building": "house", "count": 14}
 		],
 		"max_houses": 20,
 		"residents_per_farm": 11,

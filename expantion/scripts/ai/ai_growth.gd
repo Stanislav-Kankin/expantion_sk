@@ -47,6 +47,8 @@ func think(economy_idle: bool) -> void:
 	_repair()
 	drive_mcvs()
 	var saving: bool = _start_colony()
+	if not saving:
+		_research()
 	if economy_idle and not saving:
 		_upgrade()
 
@@ -72,6 +74,28 @@ func _repair() -> void:
 	var steps: int = _commands.get_repair_steps_affordable(owner_id, best)
 	if steps > 0 and _commands.repair_building(owner_id, best, steps) == "":
 		last_action = "repair " + best.def.id
+
+
+# --- Исследования (этап 8.5) ---
+
+## Каждое свободное здание развития берёт первое доступное исследование из research_order.
+func _research() -> void:
+	var order: Array = GameData.ai_growth.get("research_order", [])
+	if order.is_empty():
+		return
+	for b: Building in _world.get_buildings():
+		if b.owner_id != owner_id or not b.constructed or b.research_id != "" \
+				or GameData.get_research_for(b.def.id).is_empty():
+			continue
+		for research_id: Variant in order:
+			var r: ResearchDef = GameData.get_research(str(research_id))
+			if r == null or r.building != b.def.id:
+				continue
+			if _commands.check_research(owner_id, b, r.id) != "" or not _controller.can_afford_cost(r.cost):
+				continue
+			if _commands.start_research(owner_id, b, r.id) == "":
+				last_action = "research " + r.id
+			break
 
 
 # --- Улучшения ---
