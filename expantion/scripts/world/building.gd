@@ -21,6 +21,10 @@ var incoming: Dictionary[String, int] = {}
 var stock: Dictionary[String, int] = {}
 var stock_incoming: Dictionary[String, int] = {}
 var accepts: Dictionary[String, bool] = {}
+## Своё время стройки вместо def.build_time (> 0): распаковка мобильной базы.
+var build_time_override: float = 0.0
+## Это распаковка мобильной базы: по готовности рядом появятся стартовые здания колонии.
+var unpacking: bool = false
 ## Сколько секунд идёт стройка после доставки.
 var build_elapsed: float = 0.0
 ## Жилой дом: сколько жителей и сколько секунд копится рост следующего.
@@ -133,7 +137,12 @@ func get_delivery_progress() -> float:
 
 ## 0..1 — доля таймера стройки.
 func get_build_progress() -> float:
-	return 1.0 if def.build_time <= 0.0 else clampf(build_elapsed / def.build_time, 0.0, 1.0)
+	var time: float = get_build_time()
+	return 1.0 if time <= 0.0 else clampf(build_elapsed / time, 0.0, 1.0)
+
+
+func get_build_time() -> float:
+	return build_time_override if build_time_override > 0.0 else def.build_time
 
 
 static func footprint_cells(size: Vector2i, origin: Vector2i) -> Array[Vector2i]:

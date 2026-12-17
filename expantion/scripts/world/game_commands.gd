@@ -173,6 +173,19 @@ func move_units(owner_id: int, units: Array[Unit], cell: Vector2i) -> String:
 	return ""
 
 
+## Развернуть мобильную базу на месте машины.
+func check_deploy(owner_id: int, u: Unit) -> String:
+	return _units.check_deploy(owner_id, u)
+
+
+func deploy_unit(owner_id: int, u: Unit) -> String:
+	var reason: String = check_deploy(owner_id, u)
+	if reason != "":
+		return reason
+	_units.deploy(u)
+	return ""
+
+
 ## Приказ атаковать юнита или здание (одно из двух). Цель должна быть вражеской.
 func attack(owner_id: int, units: Array[Unit], target_unit: Unit, target_building: Building) -> String:
 	var target_owner: int = target_unit.owner_id if target_unit != null else \

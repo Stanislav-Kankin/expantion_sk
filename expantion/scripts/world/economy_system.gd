@@ -90,7 +90,7 @@ func _update_sites(dt: float) -> void:
 		if not site.is_fully_delivered():
 			continue
 		site.build_elapsed += dt
-		if site.build_elapsed >= site.def.build_time:
+		if site.build_elapsed >= site.get_build_time():
 			_world.complete_building(site)
 		else:
 			_world.notify_building_changed(site)
@@ -255,8 +255,8 @@ func _find_job(w: Worker) -> void:
 ## в ближайшем к стройке хранилище, где он есть: на базе или на складе.
 ## Ресурс снимается со счёта сразу (бронь), рабочий идёт за ним, потом на стройку.
 func _find_carrier_job(w: Worker) -> void:
-	var base: Building = _world.get_storage(w.owner_id)
-	if base == null:
+	var base: Building = w.home  # носильщик приписан к своей базе (их может быть несколько)
+	if base == null or not _world.has_building(base):
 		return
 	for site: Building in _world.get_sites():
 		if site.owner_id != w.owner_id:
@@ -291,8 +291,9 @@ func _find_carrier_job(w: Worker) -> void:
 func _nearest_source(owner_id: int, res_id: String, site: Building) -> Building:
 	var best: Building = null
 	var best_d: float = INF
+	# Склад общий: ресурс «базы» можно взять в любой готовой базе фракции.
 	var candidates: Array[Building] = _world.get_warehouses(owner_id)
-	candidates.append(_world.get_storage(owner_id))
+	candidates.append_array(_world.get_storages(owner_id))
 	for b: Building in candidates:
 		if b == null or _available_at(b, res_id) <= 0:
 			continue
@@ -447,9 +448,21 @@ func _go_to_storage(w: Worker) -> void:
 		w.target_building = wh
 		return
 	w.target_building = null
-	var storage: Building = _world.get_storage(w.owner_id)
+	var storage: Building = _nearest_storage(w)
 	if storage == null or not _send_to_building(w, storage, Worker.Step.TO_STORAGE):
 		_go_idle(w, RETRY_DELAY)
+
+
+## Ближайшая к рабочему готовая база фракции.
+func _nearest_storage(w: Worker) -> Building:
+	var best: Building = null
+	var best_d: float = INF
+	for b: Building in _world.get_storages(w.owner_id):
+		var d: float = b.get_center().distance_squared_to(w.pos)
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
 
 
 ## Если рабочий не у своего здания — отправить туда. true — отправили (он в пути).
@@ -567,7 +580,7 @@ func _arrive(w: Worker) -> void:
 ## Носильщик возвращается к складу, остальные — к своему зданию.
 func _return_home(w: Worker) -> void:
 	var home: Building = w.home
-	if w.kind == Worker.Kind.CARRIER:
+	if w.kind == Worker.Kind.CARRIER and not w.home.def.is_storage:
 		home = _world.get_storage(w.owner_id)
 	if home == null or not _send_to_building(w, home, Worker.Step.TO_HOME):
 		_go_idle(w, 0.0)

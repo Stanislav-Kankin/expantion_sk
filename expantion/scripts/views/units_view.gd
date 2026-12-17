@@ -6,6 +6,9 @@ extends Node2D
 const SELECTED_COLOR: Color = Color(1, 1, 1)
 const HP_BACK: Color = Color(0.15, 0.05, 0.05)
 const HP_FRONT: Color = Color(0.3, 0.9, 0.3)
+## Рамка будущей базы под выделенной мобильной базой: можно / нельзя развернуть.
+const DEPLOY_OK: Color = Color(0.3, 1.0, 0.4, 0.9)
+const DEPLOY_BAD: Color = Color(1.0, 0.3, 0.3, 0.9)
 
 var _units: UnitSystem
 var _selection: SelectionController
@@ -29,6 +32,9 @@ func _draw() -> void:
 		return
 	var radius: float = _cell_size * 0.32
 	var selected: Array[Unit] = _selection.get_selected()
+	for u: Unit in selected:
+		if u.def.deploys and not u.moving:
+			_draw_deploy_frame(u)
 	for u: Unit in _units.get_units():
 		var center: Vector2 = (u.pos + Vector2(0.5, 0.5)) * _cell_size
 		if u.def.vehicle:
@@ -52,3 +58,12 @@ func _draw() -> void:
 			var bar: Rect2 = Rect2(center + Vector2(-radius, -radius - 6.0), Vector2(radius * 2.0, 3.0))
 			draw_rect(bar, HP_BACK)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.hp / float(u.def.hp), bar.size.y)), HP_FRONT)
+
+
+func _draw_deploy_frame(u: Unit) -> void:
+	var size: Vector2i = GameData.get_building("base").size
+	var rect: Rect2 = Rect2(Vector2(_units.get_deploy_origin(u)) * _cell_size, Vector2(size) * _cell_size)
+	var ok: bool = _units.check_deploy(u.owner_id, u) == ""
+	var color: Color = DEPLOY_OK if ok else DEPLOY_BAD
+	draw_rect(rect, Color(color, 0.15))
+	draw_rect(rect, color, false, 2.0)

@@ -17,6 +17,7 @@ signal building_selected(b: Building)
 var _world: WorldState
 var _build: BuildController
 var _commands: GameCommands
+var _deploy_button: Button
 var _economy: EconomySystem
 var _population: PopulationSystem
 var _speed_buttons: Array[Button] = []
@@ -148,14 +149,19 @@ func set_army(units: UnitSystem, selection: SelectionController, input: InputRou
 	_units.units_changed.connect(_refresh_population)
 
 	# Снизу слева: «Выделение» (рамка пальцем) и «Снять выделение».
+	# Колонка снизу слева: сверху «Развернуть базу», под ней строка выделения
+	# (в одну строку кнопки наезжали на «Строить» по центру).
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	column.offset_left = 16.0
+	column.offset_bottom = -16.0
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(column)
 	var bar: HBoxContainer = HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
-	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.offset_left = 16.0
-	bar.offset_bottom = -16.0
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bar)
 	_box_mode_button = _make_button("Выделение", Vector2(170, 64), SMALL_FONT_SIZE)
 	_box_mode_button.toggle_mode = true
 	_box_mode_button.toggled.connect(func(on: bool) -> void: _input.box_mode = on)
@@ -163,6 +169,12 @@ func set_army(units: UnitSystem, selection: SelectionController, input: InputRou
 	_clear_selection_button = _make_button("", Vector2(200, 64), SMALL_FONT_SIZE)
 	_clear_selection_button.pressed.connect(_selection.clear)
 	bar.add_child(_clear_selection_button)
+	# Выделена мобильная база — её можно развернуть на месте.
+	_deploy_button = _make_button("Развернуть базу", Vector2(200, 64), SMALL_FONT_SIZE)
+	_deploy_button.pressed.connect(_on_deploy_pressed)
+	_deploy_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.add_child(_deploy_button)
+	column.add_child(bar)
 	_selection.changed.connect(_refresh_selection)
 	_refresh_selection()
 
@@ -189,6 +201,24 @@ func _refresh_selection() -> void:
 	var n: int = _selection.get_selected().size()
 	_clear_selection_button.visible = n > 0
 	_clear_selection_button.text = "Снять выделение (%d)" % n
+	_deploy_button.visible = not _selected_deployables().is_empty()
+
+
+func _selected_deployables() -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u: Unit in _selection.get_selected():
+		if u.def.deploys:
+			result.append(u)
+	return result
+
+
+## Разворачиваем все выделенные машины; если где-то нельзя — показываем причину.
+func _on_deploy_pressed() -> void:
+	for u: Unit in _selected_deployables():
+		var reason: String = _commands.deploy_unit(WorldState.PLAYER_ID, u)
+		if reason != "":
+			_show_toast("Развернуть нельзя: " + reason)
+	_refresh_selection()
 
 
 func set_missions(missions: MissionSystem) -> void:

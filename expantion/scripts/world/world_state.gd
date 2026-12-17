@@ -256,6 +256,13 @@ func get_store(owner_id: int) -> ResourceStore:
 
 # --- Склады ---
 
+## Все готовые базы фракции по времени постройки: первая — главная.
+func get_storages(owner_id: int) -> Array[Building]:
+	var result: Array[Building] = []
+	result.assign(_storages.get(owner_id, []))
+	return result
+
+
 func get_warehouses(owner_id: int) -> Array[Building]:
 	var result: Array[Building] = []
 	result.assign(_warehouses.get(owner_id, []))
@@ -328,7 +335,9 @@ func _lose_warehouse_stock(wh: Building) -> void:
 
 
 ## Можно ли поставить здание сюда по месту (без учёта ресурсов). "" — можно, иначе причина.
-func check_position(owner_id: int, def: BuildingDef, origin: Vector2i, rotated: bool = false) -> String:
+## allow_neutral — можно и на ничьей земле (распаковка мобильной базы), но не на чужой.
+func check_position(owner_id: int, def: BuildingDef, origin: Vector2i, rotated: bool = false,
+		allow_neutral: bool = false) -> String:
 	var size: Vector2i = def.get_size(rotated)
 	for cell: Vector2i in Building.footprint_cells(size, origin):
 		if not is_in_bounds(cell):
@@ -339,8 +348,9 @@ func check_position(owner_id: int, def: BuildingDef, origin: Vector2i, rotated: 
 			return "Здесь %s" % GameData.get_deposit(_deposit_ids[cell]).display_name.to_lower()
 		if _obstacles.has(cell):
 			return "Здесь %s" % GameData.obstacle_name(_obstacles[cell]).to_lower()
-		if get_territory_owner(cell) != owner_id:
-			return "Не ваша территория"
+		var territory: int = get_territory_owner(cell)
+		if territory != owner_id and not (allow_neutral and territory == NO_OWNER):
+			return "Чужая территория" if allow_neutral else "Не ваша территория"
 	if def.required_deposit != "":
 		var center: Vector2 = Building.footprint_center(size, origin)
 		if not has_deposit_near(center, def.required_radius, def.required_deposit):
@@ -545,6 +555,7 @@ func save_state() -> Dictionary:
 			"train_queue": b.train_queue, "train_elapsed": b.train_elapsed,
 			"repair_hp_left": b.repair_hp_left,
 			"stock": b.stock, "accepts": b.accepts,
+			"build_time_override": b.build_time_override, "unpacking": b.unpacking,
 		})
 	var stores: Dictionary = {}
 	for owner_id: int in _stores:
@@ -590,6 +601,8 @@ func load_state(data: Dictionary) -> Dictionary:
 		# Питание пересчитается системой энергии, но до первого пересчёта дома не должны «обесточиться».
 		b.powered = bool(bd.get("powered", false))
 		b.depleted_elapsed = float(bd.get("depleted_elapsed", 0))
+		b.build_time_override = float(bd.get("build_time_override", 0))
+		b.unpacking = bool(bd.get("unpacking", false))
 		var stock: Dictionary = bd.get("stock", {})
 		for res_id: String in stock:
 			b.stock[res_id] = int(stock[res_id])

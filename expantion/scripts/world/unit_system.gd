@@ -20,12 +20,19 @@ var _units: Array[Unit] = []
 var _next_id: int = 1
 ## Готовые здания, где нанимают юнитов (казармы).
 var _barracks: Array[Building] = []
+## Мобильная база: время распаковки и стартовые здания колонии (game_config mcv).
+var _unpack_time: float = 240.0
+var _unpack_buildings: Array = []
+## Насколько далеко от задуманного места искать клетку для здания колонии.
+const UNPACK_SEARCH_RADIUS: int = 5
 
 
 func setup(world: WorldState, pathfinder: Pathfinder, economy: EconomySystem) -> void:
 	_world = world
 	_pathfinder = pathfinder
 	_economy = economy
+	_unpack_time = Config.get_float("mcv/unpack_time", _unpack_time)
+	_unpack_buildings = Config.get_value("mcv/buildings", [])
 	_world.building_completed.connect(_on_building_completed)
 	_world.building_removed.connect(_on_building_removed)
 	_world.building_owner_changed.connect(func(b: Building, old_owner: int) -> void:
@@ -188,6 +195,61 @@ func chase_building(u: Unit, b: Building) -> bool:
 	return false
 
 
+# --- Мобильная база ---
+
+## Где встанет база при распаковке: 3×3 с центром в клетке машины.
+func get_deploy_origin(u: Unit) -> Vector2i:
+	var size: Vector2i = GameData.get_building("base").size
+	@warning_ignore("integer_division")
+	return u.get_cell() - Vector2i((size.x - 1) / 2, (size.y - 1) / 2)
+
+
+## Можно ли развернуть машину здесь. "" — можно.
+func check_deploy(owner_id: int, u: Unit) -> String:
+	if u == null or u.dead or u.owner_id != owner_id or not _units.has(u):
+		return "Нет машины"
+	if not u.def.deploys:
+		return "Этот юнит не разворачивается"
+	return _world.check_position(owner_id, GameData.get_building("base"), get_deploy_origin(u), false, true)
+
+
+## Только для GameCommands: машина исчезает, на её месте 4 минуты идёт распаковка базы.
+func deploy(u: Unit) -> void:
+	var origin: Vector2i = get_deploy_origin(u)
+	var owner_id: int = u.owner_id
+	remove_unit(u)
+	var b: Building = _world.add_building(owner_id, GameData.get_building("base"), origin)
+	b.build_time_override = _unpack_time
+	b.unpacking = true
+	_world.notify_building_changed(b)
+
+
+## База распакована (её территория уже есть): рядом ставятся готовые стартовые здания колонии.
+## Задуманное место занято — берём ближайшее свободное в своей территории.
+func _finish_unpacking(base: Building) -> void:
+	base.unpacking = false
+	var center: Vector2i = Vector2i(base.get_center().round())
+	for entry: Dictionary in _unpack_buildings:
+		var def: BuildingDef = GameData.get_building(str(entry.get("id", "")))
+		if def == null:
+			continue
+		var offset: Array = entry.get("offset", [0, 0])
+		var spot: Vector2i = _find_colony_spot(base.owner_id, def, center + Vector2i(int(offset[0]), int(offset[1])))
+		if spot != Vector2i(-1, -1):
+			_world.add_building(base.owner_id, def, spot, true)
+
+
+func _find_colony_spot(owner_id: int, def: BuildingDef, near: Vector2i) -> Vector2i:
+	for r: int in UNPACK_SEARCH_RADIUS + 1:
+		for y: int in range(near.y - r, near.y + r + 1):
+			for x: int in range(near.x - r, near.x + r + 1):
+				if maxi(absi(x - near.x), absi(y - near.y)) != r:
+					continue  # только кольцо радиуса r: ближние клетки уже проверены
+				if _world.check_position(owner_id, def, Vector2i(x, y)) == "":
+					return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
 func stop(u: Unit) -> void:
 	u.path.clear()
 	u.moving = false
@@ -310,6 +372,8 @@ func _move(u: Unit, dt: float) -> void:
 # --- Казармы ---
 
 func _on_building_completed(b: Building) -> void:
+	if b.unpacking:
+		_finish_unpacking(b)
 	if not b.def.trains.is_empty():
 		_barracks.append(b)
 		units_changed.emit()
