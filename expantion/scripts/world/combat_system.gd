@@ -11,11 +11,15 @@ extends Node
 
 ## Выстрел — для отрисовки (координаты в клетках, как Unit.pos).
 signal shot_fired(from: Vector2, to: Vector2)
+## Взрыв по области (подрывник, позже — ракеты и бомбы): центр в клетках и радиус.
+signal exploded(at: Vector2, radius: float)
 
 const BUCKET_SIZE: int = 8
 
 var _world: WorldState
 var _units: UnitSystem
+## Нужна для гибели жителей от взрывов. Может не быть (старые тесты) — тогда жители не гибнут.
+var _economy: EconomySystem
 var _tick: float = 0.25
 var _capture_radius: float = 2.0
 var _elapsed: float = 0.0
@@ -25,9 +29,10 @@ var _buckets: Dictionary[Vector2i, Array] = {}
 var _shooters: Array[Building] = []
 
 
-func setup(world: WorldState, units: UnitSystem) -> void:
+func setup(world: WorldState, units: UnitSystem, economy: EconomySystem = null) -> void:
 	_world = world
 	_units = units
+	_economy = economy
 	_tick = Config.get_float("combat/tick", _tick)
 	_capture_radius = Config.get_float("combat/capture_radius", _capture_radius)
 	_world.building_completed.connect(func(b: Building) -> void:
@@ -124,6 +129,9 @@ func get_unit_damage(u: Unit) -> int:
 func _unit_act(u: Unit, elapsed: float) -> void:
 	if u.def.damage <= 0:
 		return  # не боевой юнит (мобильная база)
+	if u.def.explodes:
+		_demolisher_act(u)
+		return
 	u.cooldown_left = maxf(0.0, u.cooldown_left - elapsed)
 	var reach: float = u.def.attack_range + FactionMods.get_value(u.owner_id, "unit_range_add:" + u.def.id)
 	var damage: int = get_unit_damage(u)
@@ -174,6 +182,71 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 		_fire_at_building(u.pos, damage, b, u)
 
 
+## Подрывник не стреляет: идёт к вражескому зданию и подрывается рядом с ним.
+## По юнитам не работает — приказ «атаковать юнита» снимается.
+func _demolisher_act(u: Unit) -> void:
+	u.target_unit = null
+	var tb: Building = u.target_building
+	if tb != null and (not _world.has_building(tb) or not _world.is_enemy(u.owner_id, tb.owner_id)):
+		tb = null
+		u.target_building = null
+	if tb != null:
+		if _distance_to_building(u.pos, tb) <= u.def.attack_range:
+			_explode_unit(u)
+		elif not u.moving:
+			_units.chase_building(u, tb)
+		return
+	# Без приказа — подрывается у любого вражеского здания вплотную, если не идёт по приказу «идти».
+	if u.moving and u.marching:
+		return
+	if _nearest_enemy_building(u.owner_id, u.pos, u.def.attack_range) != null:
+		_explode_unit(u)
+
+
+func _explode_unit(u: Unit) -> void:
+	var at: Vector2 = u.pos
+	_units.remove_unit(u)  # подрывник гибнет сам, в потери не считается
+	explode(at, u.def.splash_radius, u.def.damage, u.owner_id)
+
+
+## Взрыв: урон damage всем вражеским для attacker_id юнитам и зданиям в радиусе; рабочие гибнут.
+## Своих и союзников не задевает. Здание задето, если в радиус попала хоть одна его клетка.
+func explode(at: Vector2, radius: float, damage: int, attacker_id: int) -> void:
+	exploded.emit(at, radius)
+	_rebuild_buckets()  # подрывник уже удалён, в списке юнитов его нет
+	var r2: float = radius * radius
+	# Юниты — через корзины, как при поиске целей.
+	var hit: Array[Unit] = []
+	var rb: int = ceili(radius / BUCKET_SIZE)
+	var key: Vector2i = Vector2i(floori(at.x / BUCKET_SIZE), floori(at.y / BUCKET_SIZE))
+	for by: int in range(key.y - rb, key.y + rb + 1):
+		for bx: int in range(key.x - rb, key.x + rb + 1):
+			for v: Unit in _buckets.get(Vector2i(bx, by), []):
+				if not v.dead and _world.is_enemy(attacker_id, v.owner_id) and v.pos.distance_squared_to(at) <= r2:
+					hit.append(v)
+	for v: Unit in hit:
+		if not v.dead:
+			_hit_unit(v, damage, attacker_id)
+	# Здания — по клеткам круга, каждое один раз.
+	var buildings: Array[Building] = []
+	var r: int = ceili(radius)
+	var c: Vector2i = Vector2i(roundi(at.x), roundi(at.y))
+	for y: int in range(c.y - r, c.y + r + 1):
+		for x: int in range(c.x - r, c.x + r + 1):
+			if Vector2(x, y).distance_squared_to(at) > r2:
+				continue
+			var b: Building = _world.get_building_at(Vector2i(x, y))
+			if b != null and not buildings.has(b) and _world.is_enemy(attacker_id, b.owner_id):
+				buildings.append(b)
+	# Жители (рабочие на улице) — до урона по зданиям: разрушенный дом и так уносит своих.
+	if _economy != null:
+		for w: Worker in _economy.get_workers().duplicate():
+			if _world.is_enemy(attacker_id, w.owner_id) and w.pos.distance_squared_to(at) <= r2:
+				_economy.kill_worker(w)
+	for b: Building in buildings:
+		_damage_building(b, damage, attacker_id)
+
+
 # --- Маяки и башни ---
 
 ## Здание стреляет только по юнитам. Башне нужна энергия, маяку — нет (needs_power в данных).
@@ -198,6 +271,8 @@ func _fire_at_unit(from: Vector2, _owner_id: int, damage: int, target: Unit, sho
 	shooter.cooldown_left = shooter.def.cooldown
 	_hold(shooter)
 	shot_fired.emit(from, target.pos)
+	if target.def.vehicle:
+		damage = roundi(damage * shooter.def.hard_target_mult)  # гранатомётчик сильнее против техники
 	_hit_unit(target, damage, shooter.owner_id)
 
 
@@ -207,11 +282,16 @@ func _fire_at_building(from: Vector2, damage: int, target: Building, shooter: Un
 	shooter.cooldown_left = shooter.def.cooldown
 	_hold(shooter)
 	shot_fired.emit(from, Vector2(target.get_nearest_cell(Vector2i(roundi(from.x), roundi(from.y)))))
+	_damage_building(target, roundi(damage * shooter.def.hard_target_mult), shooter.owner_id)
+
+
+## Урон зданию со счётчиками итогов и сообщением игроку о потере.
+func _damage_building(target: Building, damage: int, attacker_id: int) -> void:
 	var name_text: String = target.def.display_name
 	var owner_id: int = target.owner_id
 	if _world.damage_building(target, damage):
 		_world.add_match_stat(owner_id, WorldState.STAT_BUILDINGS_LOST)
-		_world.add_match_stat(shooter.owner_id, WorldState.STAT_BUILDINGS_DESTROYED)
+		_world.add_match_stat(attacker_id, WorldState.STAT_BUILDINGS_DESTROYED)
 		if owner_id == WorldState.PLAYER_ID:
 			EventBus.message_shown.emit("Разрушено: %s" % name_text)
 
@@ -224,8 +304,11 @@ func _hold(shooter: Unit) -> void:
 
 ## attacker_id — чей выстрел (для итогов партии).
 func _hit_unit(target: Unit, damage: int, attacker_id: int) -> void:
+	# У подрывника вместо HP — число попаданий: любое попадание снимает ровно 1.
+	if target.def.hits_only:
+		damage = 1
 	# Броня пехоты из исследований снижает каждый выстрел, но не меньше чем до 1.
-	if target.def.infantry:
+	elif target.def.infantry:
 		damage = maxi(1, damage - roundi(FactionMods.get_value(target.owner_id, "infantry_armor")))
 	target.hp -= damage
 	if target.hp <= 0:

@@ -381,10 +381,12 @@ func _refresh_train() -> void:
 		var button: Button = _train_buttons[unit_id]
 		button.visible = _building.def.trains.has(unit_id)
 		var def: UnitDef = GameData.get_unit(unit_id)
+		var reason: String = _commands.check_train_unit(WorldState.PLAYER_ID, _building, unit_id)
+		# Юнит ещё закрыт уровнем здания — пишем это вместо цены.
+		var line2: String = reason if _building.level < def.requires_level else GameData.format_cost(def.cost)
 		button.text = "%s: %s (в очереди %d)\n%s" % ["Нанять" if def.army else "Изготовить", def.display_name,
-			_building.train_queue.size(),
-			GameData.format_cost(def.cost)]
-		button.disabled = _commands.check_train_unit(WorldState.PLAYER_ID, _building, unit_id) != ""
+			_building.train_queue.size(), line2]
+		button.disabled = reason != ""
 	_cancel_train_button.visible = not _building.train_queue.is_empty()
 
 

@@ -23,6 +23,16 @@ var army: bool = true
 var vehicle: bool = false
 ## Разворачивается в базу (мобильная база).
 var deploys: bool = false
+## Наименьший уровень здания, где нанимают (казарма ур. 2 — гранатомётчик и т. п.).
+var requires_level: int = 1
+## Множитель урона по зданиям и технике (гранатомётчик ×2).
+var hard_target_mult: float = 1.0
+## Любое попадание снимает ровно 1 HP: hp — число попаданий (подрывник).
+var hits_only: bool = false
+## Не стреляет, а подрывается у вражеского здания (подрывник).
+var explodes: bool = false
+## Радиус взрыва в клетках (0 — урон только по цели).
+var splash_radius: float = 0.0
 
 
 static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
@@ -43,4 +53,9 @@ static func from_dict(def_id: String, d: Dictionary) -> UnitDef:
 	def.army = bool(d.get("army", true))
 	def.vehicle = bool(d.get("vehicle", false))
 	def.deploys = bool(d.get("deploys", false))
+	def.requires_level = int(d.get("requires_level", 1))
+	def.hard_target_mult = float(d.get("hard_target_mult", 1.0))
+	def.hits_only = bool(d.get("hits_only", false))
+	def.explodes = bool(d.get("explodes", false))
+	def.splash_radius = float(d.get("splash_radius", 0.0))
 	return def

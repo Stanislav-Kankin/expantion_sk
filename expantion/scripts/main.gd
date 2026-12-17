@@ -95,7 +95,7 @@ func _ready() -> void:
 	_selection.setup(_units, _commands)
 	_combat.name = "Combat"
 	add_child(_combat)
-	_combat.setup(_world, _units)
+	_combat.setup(_world, _units, _economy)
 	_research.name = "Research"
 	add_child(_research)
 	_research.setup(_world, _economy)

@@ -165,6 +165,15 @@ func _remove_worker(w: Worker) -> void:
 	_workers.erase(w)
 
 
+## Рабочий погиб (взрыв, этап 8.2): пропадает вместе с жителем его дома.
+func kill_worker(w: Worker) -> void:
+	var house: Building = w.house
+	_remove_worker(w)
+	if house != null and _world.has_building(house):
+		house.residents = maxi(0, house.residents - 1)
+		_world.notify_building_changed(house)
+
+
 # --- Назначение рабочих (вызывает PopulationSystem) ---
 
 ## Житель из дома house выходит на работу в здание job.

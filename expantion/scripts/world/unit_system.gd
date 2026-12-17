@@ -103,6 +103,9 @@ func check_train(owner_id: int, b: Building, unit_id: String) -> String:
 		return "Здесь нельзя нанимать"
 	if not b.def.trains.has(unit_id):
 		return "Здесь такого не нанимают"
+	var need_level: int = GameData.get_unit(unit_id).requires_level
+	if b.level < need_level:
+		return "Нужна %s ур. %d" % [b.def.display_name.to_lower(), need_level]
 	if GameData.get_unit(unit_id).army and get_army_size(owner_id) + get_queued(owner_id) >= get_army_limit(owner_id):
 		return "Армия заполнена: нужны ещё казармы"
 	return ""

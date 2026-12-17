@@ -295,7 +295,7 @@
 				"min": 2,
 				"slots": 2
 			},
-			"trains": ["rifleman"],
+			"trains": ["rifleman", "grenadier", "machinegunner", "demolisher"],
 			"army_capacity": 8
 		},
 		"iron_mine": {
