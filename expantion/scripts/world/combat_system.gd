@@ -154,7 +154,8 @@ func _unit_act(u: Unit, elapsed: float) -> void:
 		return
 
 	# Без приказа: стреляем по ближайшему врагу в радиусе — сначала по юнитам, потом по зданиям.
-	if u.cooldown_left > 0.0:
+	# Идёт по приказу «идти» — не стреляет, пока не дошёл.
+	if u.cooldown_left > 0.0 or (u.moving and u.marching):
 		return
 	var enemy: Unit = _nearest_enemy_unit(u.owner_id, u.pos, reach)
 	if enemy != null:

@@ -467,7 +467,8 @@ func damage_building(b: Building, amount: int) -> bool:
 		return false
 	# Заграждение с уровнем гасит часть каждого удара, но не меньше 1 урона.
 	amount = maxi(1, amount - b.def.get_damage_block(b.level))
-	if b.def.capturable:
+	# Готовую базу только сбивают до 1 HP (её захватывают); стройку и распаковку можно разрушить.
+	if b.def.capturable and b.constructed:
 		b.hp = maxi(1, b.hp - amount)
 		building_changed.emit(b)
 		return false

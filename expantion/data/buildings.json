@@ -236,10 +236,10 @@
 			"upgrade": {"hp": 50},
 			"hp": 150,
 			"is_landfill": true,
+			"_note_jobs": "Решение автора: просто 4 рабочих, без минимума (было от 4 до 8)",
 			"jobs": {
 				"category": "garbage",
-				"min": 4,
-				"slots": 8
+				"slots": 4
 			}
 		},
 		"warehouse": {

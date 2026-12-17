@@ -136,6 +136,7 @@ func move_units(units: Array[Unit], goal: Vector2i) -> void:
 	for u: Unit in units:
 		u.target_unit = null
 		u.target_building = null
+		u.hold_left = 0.0  # стоял и стрелял — сразу уходит
 	var slots: Array[Vector2i] = _formation_cells(goal, units.size())
 	for u: Unit in units:
 		if slots.is_empty():
@@ -147,7 +148,7 @@ func move_units(units: Array[Unit], goal: Vector2i) -> void:
 				best = i
 		var cell: Vector2i = slots[best]
 		slots.remove_at(best)
-		_send(u, cell)
+		u.marching = _send(u, cell)
 
 
 ## Проходимые клетки вокруг goal (по расширяющейся волне), не больше count.
@@ -182,6 +183,7 @@ func attack(units: Array[Unit], target_unit: Unit, target_building: Building) ->
 
 ## Идти к цели: к клетке (юнит-цель) или к соседней с ней (здание). false — не дойти.
 func chase(u: Unit, goal: Vector2i, to_adjacent: bool) -> bool:
+	u.marching = false
 	if not to_adjacent:
 		return _send(u, goal)
 	var full: Array[Vector2i] = _pathfinder.find_path_to_adjacent(u.get_cell(), goal)
@@ -262,6 +264,7 @@ func _find_colony_spot(owner_id: int, def: BuildingDef, near: Vector2i) -> Vecto
 func stop(u: Unit) -> void:
 	u.path.clear()
 	u.moving = false
+	u.marching = false
 
 
 ## Ближайший к точке (в клетках) юнит, для которого filter(u) == true, или null.
@@ -388,6 +391,7 @@ func _move(u: Unit, dt: float) -> void:
 			budget = 0.0
 	if u.path.is_empty():
 		u.moving = false
+		u.marching = false
 
 
 # --- Казармы ---
@@ -428,7 +432,7 @@ func save_state() -> Dictionary:
 	var units: Array = []
 	for u: Unit in _units:
 		units.append({"def": u.def.id, "owner": u.owner_id, "hp": u.hp, "pos": [u.pos.x, u.pos.y],
-			"goal": SaveGame.v2i_to_arr(u.goal_cell), "moving": u.moving})
+			"goal": SaveGame.v2i_to_arr(u.goal_cell), "moving": u.moving, "marching": u.marching})
 	return {"units": units}
 
 
@@ -443,3 +447,4 @@ func load_state(data: Dictionary) -> void:
 		u.pos = Vector2(float(pos[0]), float(pos[1]))
 		if bool(ud.get("moving", false)):
 			_send(u, SaveGame.arr_to_v2i(ud["goal"]))
+			u.marching = u.moving and bool(ud.get("marching", false))
