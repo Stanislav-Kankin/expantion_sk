@@ -37,6 +37,33 @@ static func generate_deposits(world: WorldState, seed_value: int, clear_centers:
 		index += 1
 
 
+## Препятствия (овраги, завалы): прямоугольники случайного размера в случайных местах.
+## Не заходят на свободные площадки у баз; залежи под ними убираются. Перекрываться
+## друг с другом могут — так получаются фигуры сложнее прямоугольника.
+static func generate_obstacles(world: WorldState, seed_value: int, clear_centers: Array[Vector2i],
+		clear_radius: float, per_1000_cells: float, size_min: int, size_max: int) -> void:
+	if GameData.obstacle_ids.is_empty():
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value + 555  # своё зерно, чтобы не зависеть от залежей
+	var count: int = roundi(world.width * world.height / 1000.0 * per_1000_cells)
+	for i: int in count:
+		var size: Vector2i = Vector2i(rng.randi_range(size_min, size_max), rng.randi_range(size_min, size_max))
+		var origin: Vector2i = Vector2i(rng.randi_range(0, world.width - size.x), rng.randi_range(0, world.height - size.y))
+		var obstacle_id: String = GameData.obstacle_ids[rng.randi_range(0, GameData.obstacle_ids.size() - 1)]
+		var cells: Array[Vector2i] = Building.footprint_cells(size, origin)
+		# Края площадки у базы: препятствие не должно касаться её даже углом.
+		var blocked: bool = false
+		for cell: Vector2i in cells:
+			if _is_clear(cell, clear_centers, clear_radius + 1.0):
+				blocked = true
+				break
+		if blocked:
+			continue
+		for cell: Vector2i in cells:
+			world.set_obstacle(cell, obstacle_id)
+
+
 static func _is_clear(cell: Vector2i, centers: Array[Vector2i], radius: float) -> bool:
 	for c: Vector2i in centers:
 		if Vector2(cell).distance_to(Vector2(c)) <= radius:

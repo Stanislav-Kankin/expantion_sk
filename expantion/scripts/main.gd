@@ -53,6 +53,7 @@ func _ready() -> void:
 	else:
 		_seed = int(save.get("seed", 0))
 		_world.load_deposits(save.get("deposits", []))
+		_world.load_obstacles(save.get("obstacles", []))  # в старых сохранениях препятствий нет
 	_pathfinder.setup(_world)
 	_map.bind_world(_world)
 	_units.name = "Units"
@@ -131,7 +132,11 @@ func _enemy_center() -> Vector2i:
 
 func _generate_map() -> void:
 	var clear: Array[Vector2i] = [_start_cell(), _enemy_center()]
-	MapGenerator.generate_deposits(_world, _seed, clear, Config.get_float("map/start_clear_radius", 4.0))
+	var clear_radius: float = Config.get_float("map/start_clear_radius", 4.0)
+	MapGenerator.generate_deposits(_world, _seed, clear, clear_radius)
+	MapGenerator.generate_obstacles(_world, _seed, clear, clear_radius,
+		Config.get_float("obstacles/per_1000_cells", 0.0), Config.get_int("obstacles/size_min", 1),
+		Config.get_int("obstacles/size_max", 1))
 
 
 ## Стартовая расстановка: запас ресурсов, база игрока в центре карты и дома рядом.
@@ -193,6 +198,7 @@ func capture_save() -> Dictionary:
 		"seed": _seed,
 		"map": {"width": _map.width, "height": _map.height},
 		"deposits": _world.save_deposits(),
+		"obstacles": _world.save_obstacles(),
 		"world": world,
 		"economy": _economy.save_state(),
 		"population": _population.save_state(),

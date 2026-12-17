@@ -340,6 +340,9 @@ func _describe_cell(cell: Vector2i) -> String:
 	if dep_id != "":
 		var dep: DepositDef = GameData.get_deposit(dep_id)
 		return "%s — осталось: %s %d" % [dep.display_name, GameData.resource_name(dep.resource), _world.get_deposit_amount(cell)]
+	var obstacle_id: String = _world.get_obstacle_id(cell)
+	if obstacle_id != "":
+		return "%s — не пройти, строить нельзя" % GameData.obstacle_name(obstacle_id)
 	var text: String = "Клетка %d, %d" % [cell.x, cell.y]
 	if _world.get_territory_owner(cell) == WorldState.PLAYER_ID:
 		text += " · ваша территория"

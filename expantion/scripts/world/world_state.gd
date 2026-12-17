@@ -58,6 +58,8 @@ var _job_priorities: Dictionary[int, Array] = {}
 ## Залежи: клетка -> тип (id из deposits.json) и сколько осталось.
 var _deposit_ids: Dictionary[Vector2i, String] = {}
 var _deposit_amounts: Dictionary[Vector2i, int] = {}
+## Препятствия: клетка -> тип (id из game_config obstacles/types). Не исчезают.
+var _obstacles: Dictionary[Vector2i, String] = {}
 
 
 func setup(map_width: int, map_height: int) -> void:
@@ -170,7 +172,35 @@ func notify_building_changed(b: Building) -> void:
 
 ## Проходима ли клетка для рабочих: нет здания и нет залежи.
 func is_passable(cell: Vector2i) -> bool:
-	return is_in_bounds(cell) and not _occupied.has(cell) and not _deposit_ids.has(cell)
+	return is_in_bounds(cell) and not _occupied.has(cell) and not _deposit_ids.has(cell) \
+		and not _obstacles.has(cell)
+
+
+# --- Препятствия ---
+
+func get_obstacle_id(cell: Vector2i) -> String:
+	return _obstacles.get(cell, "")
+
+
+## Только для генерации карты: без сигналов. Залежь под препятствием убирается.
+func set_obstacle(cell: Vector2i, obstacle_id: String) -> void:
+	_obstacles[cell] = obstacle_id
+	_deposit_ids.erase(cell)
+	_deposit_amounts.erase(cell)
+
+
+func save_obstacles() -> Array:
+	var result: Array = []
+	for cell: Vector2i in _obstacles:
+		result.append([cell.x, cell.y, _obstacles[cell]])
+	return result
+
+
+## Только при загрузке, до настройки поиска пути и отрисовки.
+func load_obstacles(data: Array) -> void:
+	_obstacles.clear()
+	for item: Array in data:
+		_obstacles[Vector2i(int(item[0]), int(item[1]))] = str(item[2])
 
 
 # --- Залежи ---
@@ -307,6 +337,8 @@ func check_position(owner_id: int, def: BuildingDef, origin: Vector2i, rotated: 
 			return "Клетка занята"
 		if _deposit_ids.has(cell):
 			return "Здесь %s" % GameData.get_deposit(_deposit_ids[cell]).display_name.to_lower()
+		if _obstacles.has(cell):
+			return "Здесь %s" % GameData.obstacle_name(_obstacles[cell]).to_lower()
 		if get_territory_owner(cell) != owner_id:
 			return "Не ваша территория"
 	if def.required_deposit != "":

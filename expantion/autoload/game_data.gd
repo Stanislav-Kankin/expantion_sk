@@ -44,6 +44,7 @@ func _init() -> void:
 	var units: Dictionary = _load_json(UNITS_PATH).get("units", {})
 	for unit_id: String in units:
 		_units[unit_id] = UnitDef.from_dict(unit_id, units[unit_id])
+	_load_obstacles()
 
 
 func get_building(def_id: String) -> BuildingDef:
@@ -60,6 +61,28 @@ func get_buildable() -> Array[BuildingDef]:
 		if def.buildable:
 			result.append(def)
 	return result
+
+
+## Препятствия (game_config obstacles/types): id в порядке из файла, названия, цвета.
+var obstacle_ids: Array[String] = []
+var _obstacle_names: Dictionary[String, String] = {}
+var _obstacle_colors: Dictionary[String, Color] = {}
+
+
+func _load_obstacles() -> void:
+	var types: Dictionary = Config.get_value("obstacles/types", {})
+	for obstacle_id: String in types:
+		obstacle_ids.append(obstacle_id)
+		_obstacle_names[obstacle_id] = str(types[obstacle_id].get("name", obstacle_id))
+		_obstacle_colors[obstacle_id] = Color.from_string(str(types[obstacle_id].get("color", "#555555")), Color.GRAY)
+
+
+func obstacle_name(obstacle_id: String) -> String:
+	return _obstacle_names.get(obstacle_id, obstacle_id)
+
+
+func obstacle_color(obstacle_id: String) -> Color:
+	return _obstacle_colors.get(obstacle_id, Color.GRAY)
 
 
 ## Все здания (в порядке из файла), включая те, что нельзя строить (база).
