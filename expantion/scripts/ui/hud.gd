@@ -142,14 +142,17 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 		_resource_labels[res_id] = label
 
 	for def: BuildingDef in GameData.get_buildable():
-		var text: String = "%s\n%s" % [def.display_name, GameData.format_cost(def.cost)]
-		var button: Button = _make_button(text, BUILD_BUTTON_SIZE, SMALL_FONT_SIZE)
+		var button: IconButton = IconButton.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = BUILD_BUTTON_SIZE
+		button.add_theme_font_size_override("font_size", SMALL_FONT_SIZE)
 		# Картинка здания слева (та же, что на карте); текст — справа от неё, длинная цена переносится.
 		button.icon = SpriteCache.get_square_texture(def.sprite)
 		button.expand_icon = false
 		button.add_theme_constant_override("icon_max_width", BUILD_ICON_SIZE)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.wrap = true
+		button.set_rich_text("%s\n%s" % [def.display_name, GameData.format_cost_rich(def.cost)])
 		button.toggle_mode = true
 		button.pressed.connect(_on_build_button.bind(def.id))
 		_build_menu.add_child(button)

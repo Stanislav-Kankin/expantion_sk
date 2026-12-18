@@ -190,6 +190,21 @@ func format_cost(cost: Dictionary[String, int]) -> String:
 	return ", ".join(parts) if not parts.is_empty() else "бесплатно"
 
 
+## Цена значками для IconButton (разметка BBCode): «[значок] 3  [значок] 2».
+## Ресурс без значка — словом, как в format_cost.
+func format_cost_rich(cost: Dictionary[String, int], icon_px: int = 24) -> String:
+	var parts: PackedStringArray = []
+	for res_id: String in resource_ids:
+		if not cost.has(res_id):
+			continue
+		var icon: String = resource_icon(res_id)
+		if icon != "" and ResourceLoader.exists(icon):
+			parts.append("[img=%dx%d]%s[/img] %d" % [icon_px, icon_px, icon, cost[res_id]])
+		else:
+			parts.append("%s %d" % [resource_name(res_id), cost[res_id]])
+	return "   ".join(parts) if not parts.is_empty() else "бесплатно"
+
+
 func _load_json(path: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if parsed is Dictionary:

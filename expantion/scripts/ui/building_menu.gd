@@ -96,7 +96,9 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 			["storage", ActionIcon.Kind.STORAGE], ["research", ActionIcon.Kind.RESEARCH],
 			["urgent", ActionIcon.Kind.URGENT]]:
 		var icon: ActionIcon = ActionIcon.new(entry[1])
-		icon.picture = SpriteCache.get_texture(str(Config.get_value("action_icons/" + str(entry[0]), "")))
+		# У найма картинка своя — юнит здания (ставится в refresh).
+		if entry[0] != "train":
+			icon.picture = SpriteCache.get_texture(str(Config.get_value("action_icons/" + str(entry[0]), "")))
 		icon.pressed.connect(_on_icon.bind(str(entry[0])))
 		row.add_child(icon)
 		_icons[str(entry[0])] = icon
@@ -221,7 +223,7 @@ func refresh() -> void:
 # --- Снос ---
 
 func _build_demolish() -> void:
-	_demolish_button = _make_button(Vector2(300, 64))
+	_demolish_button = _make_button(Vector2(300, 64), "", SMALL_FONT, true)
 	_demolish_button.pressed.connect(func() -> void:
 		if not _demolish_confirm:
 			_demolish_confirm = true
@@ -233,8 +235,8 @@ func _build_demolish() -> void:
 
 func _refresh_demolish() -> void:
 	var refund: Dictionary[String, int] = _commands.get_demolish_refund(_building)
-	var back: String = GameData.format_cost(refund) if not refund.is_empty() else "ничего"
-	_demolish_button.text = ("Точно снести?\nвернётся: %s" if _demolish_confirm else "Снести\nвернётся: %s") % back
+	var back: String = GameData.format_cost_rich(refund) if not refund.is_empty() else "ничего"
+	_set_text(_demolish_button, ("Точно снести?\nвернётся: %s" if _demolish_confirm else "Снести\nвернётся: %s") % back)
 
 
 # --- Ремонт ---
@@ -243,11 +245,11 @@ func _build_repair() -> void:
 	_repair_box = VBoxContainer.new()
 	_repair_box.add_theme_constant_override("separation", 6)
 	_detail.add_child(_repair_box)
-	_repair_all_button = _make_button(Vector2(380, 56))
+	_repair_all_button = _make_button(Vector2(380, 56), "", SMALL_FONT, true)
 	_repair_all_button.pressed.connect(func() -> void:
 		_start_repair(_commands.get_repair_steps_needed(_building)))
 	_repair_box.add_child(_repair_all_button)
-	_repair_afford_button = _make_button(Vector2(380, 56))
+	_repair_afford_button = _make_button(Vector2(380, 56), "", SMALL_FONT, true)
 	_repair_afford_button.pressed.connect(func() -> void:
 		_start_repair(_commands.get_repair_steps_affordable(WorldState.PLAYER_ID, _building)))
 	_repair_box.add_child(_repair_afford_button)
@@ -272,7 +274,7 @@ func _build_repair() -> void:
 		_repair_choice_steps += 1
 		refresh())
 	row.add_child(plus)
-	_repair_choice_button = _make_button(Vector2(160, 56), "", 16)
+	_repair_choice_button = _make_button(Vector2(160, 56), "", 16, true)
 	_repair_choice_button.pressed.connect(func() -> void: _start_repair(_repair_choice_steps))
 	row.add_child(_repair_choice_button)
 
@@ -284,16 +286,17 @@ func _refresh_repair() -> void:
 	var affordable: int = _commands.get_repair_steps_affordable(WorldState.PLAYER_ID, b)
 	var missing_hp: int = b.get_max_hp() - b.hp
 	_repair_choice_steps = clampi(_repair_choice_steps, 1, maxi(1, needed))
-	_repair_all_button.text = "Починить всё: %s" % GameData.format_cost(_commands.get_repair_cost(needed))
+	_set_text(_repair_all_button, "Починить всё: %s" % GameData.format_cost_rich(_commands.get_repair_cost(needed)))
 	_repair_all_button.disabled = affordable < needed
 	if affordable > 0:
-		_repair_afford_button.text = "Сколько хватит: +%d HP (%s)" % [mini(affordable * step_hp, missing_hp),
-			GameData.format_cost(_commands.get_repair_cost(affordable))]
+		_set_text(_repair_afford_button, "Сколько хватит: +%d HP (%s)" % [mini(affordable * step_hp, missing_hp),
+			GameData.format_cost_rich(_commands.get_repair_cost(affordable))])
 	else:
-		_repair_afford_button.text = "Не хватает: %s за %d HP" % [GameData.format_cost(_commands.get_repair_step_cost()), step_hp]
+		_set_text(_repair_afford_button, "Не хватает: %s за %d HP" % [
+			GameData.format_cost_rich(_commands.get_repair_step_cost()), step_hp])
 	_repair_afford_button.disabled = affordable <= 0
 	_repair_choice_label.text = "+%d HP" % mini(_repair_choice_steps * step_hp, missing_hp)
-	_repair_choice_button.text = "Починить\n%s" % GameData.format_cost(_commands.get_repair_cost(_repair_choice_steps))
+	_set_text(_repair_choice_button, "Починить\n%s" % GameData.format_cost_rich(_commands.get_repair_cost(_repair_choice_steps)))
 	_repair_choice_button.disabled = _repair_choice_steps > affordable
 
 
@@ -313,7 +316,7 @@ func _build_upgrade() -> void:
 	_upgrade_info.add_theme_color_override("font_outline_color", Color.BLACK)
 	_upgrade_info.add_theme_constant_override("outline_size", 6)
 	_upgrade_box.add_child(_upgrade_info)
-	_upgrade_button = _make_button(Vector2(320, 64))
+	_upgrade_button = _make_button(Vector2(320, 64), "", SMALL_FONT, true)
 	_upgrade_button.pressed.connect(func() -> void:
 		_report(_commands.upgrade_building(WorldState.PLAYER_ID, _building)))
 	_upgrade_box.add_child(_upgrade_button)
@@ -324,8 +327,8 @@ func _refresh_upgrade() -> void:
 	var next: int = b.level + 1
 	var time: float = b.def.get_level_time(next)
 	var time_text: String = str(roundi(time)) if is_equal_approx(time, roundf(time)) else String.num(time, 1).replace(".", ",")
-	_upgrade_button.text = "Улучшить до ур. %d (%s с)\n%s" % [next, time_text,
-		GameData.format_cost(b.def.get_level_cost(next))]
+	_set_text(_upgrade_button, "Улучшить до ур. %d (%s с)\n%s" % [next, time_text,
+		GameData.format_cost_rich(b.def.get_level_cost(next))])
 	var reason: String = _commands.check_upgrade(WorldState.PLAYER_ID, b)
 	_upgrade_button.disabled = reason != ""
 	var info: String = _upgrade_effects(b.def, b.level, next)
@@ -372,7 +375,7 @@ func _build_train() -> void:
 			if not unit_ids.has(unit_id):
 				unit_ids.append(unit_id)
 	for unit_id: String in unit_ids:
-		var button: Button = _make_button(Vector2(380, 72))
+		var button: Button = _make_button(Vector2(380, 72), "", SMALL_FONT, true)
 		# Картинка юнита слева от названия и цены.
 		button.icon = SpriteCache.get_square_texture(GameData.get_unit(unit_id).sprite)
 		button.expand_icon = false
@@ -396,9 +399,9 @@ func _refresh_train() -> void:
 		var def: UnitDef = GameData.get_unit(unit_id)
 		var reason: String = _commands.check_train_unit(WorldState.PLAYER_ID, _building, unit_id)
 		# Юнит ещё закрыт уровнем здания — пишем это вместо цены.
-		var line2: String = reason if _building.level < def.requires_level else GameData.format_cost(def.cost)
-		button.text = "%s: %s (в очереди %d)\n%s" % ["Нанять" if def.army else "Изготовить", def.display_name,
-			_building.train_queue.size(), line2]
+		var line2: String = reason if _building.level < def.requires_level else GameData.format_cost_rich(def.cost)
+		_set_text(button, "%s: %s (в очереди %d)\n%s" % ["Нанять" if def.army else "Изготовить", def.display_name,
+			_building.train_queue.size(), line2])
 		button.disabled = reason != ""
 	_cancel_train_button.visible = not _building.train_queue.is_empty()
 
@@ -453,7 +456,7 @@ func _build_research() -> void:
 	for def: BuildingDef in GameData.get_all_buildings():
 		for r: ResearchDef in GameData.get_research_for(def.id):
 			var research_id: String = r.id
-			var button: Button = _make_button(Vector2(360, 72))
+			var button: Button = _make_button(Vector2(360, 72), "", SMALL_FONT, true)
 			button.pressed.connect(func() -> void:
 				_report(_commands.start_research(WorldState.PLAYER_ID, _building, research_id)))
 			_research_box.add_child(button)
@@ -476,27 +479,36 @@ func _refresh_research() -> void:
 			continue
 		var title: String = "%s — %s" % [r.display_name, r.description]
 		if _world.has_research(WorldState.PLAYER_ID, research_id):
-			button.text = "✓ " + title
+			_set_text(button, "✓ " + title)
 			button.disabled = true
 			continue
 		var reason: String = _commands.check_research(WorldState.PLAYER_ID, b, research_id)
-		var line2: String = "%s, %d с" % [GameData.format_cost(r.cost), roundi(r.time)]
+		var line2: String = "%s   %d с" % [GameData.format_cost_rich(r.cost), roundi(r.time)]
 		# Нехватку ресурсов видно по цене; прочие причины пишем вместо неё.
 		if b.research_id == research_id:
 			line2 = "изучается…"
 		elif reason != "" and not reason.begins_with("Не хватает"):
 			line2 = reason
-		button.text = title + "\n" + line2
+		_set_text(button, title + "\n" + line2)
 		button.disabled = reason != ""
 
 
-func _make_button(min_size: Vector2, text: String = "", font_size: int = SMALL_FONT) -> Button:
-	var button: Button = Button.new()
+## rich — кнопка с ценой значками (IconButton, текст ставится через _set_text).
+func _make_button(min_size: Vector2, text: String = "", font_size: int = SMALL_FONT, rich: bool = false) -> Button:
+	var button: Button = IconButton.new() if rich else Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = min_size
 	button.add_theme_font_size_override("font_size", font_size)
 	return button
+
+
+## Текст кнопки: у IconButton — разметкой (цены значками), у обычной — как есть.
+func _set_text(button: Button, bbcode: String) -> void:
+	if button is IconButton:
+		(button as IconButton).set_rich_text(bbcode)
+	else:
+		button.text = bbcode
 
 
 func _report(reason: String) -> void:
