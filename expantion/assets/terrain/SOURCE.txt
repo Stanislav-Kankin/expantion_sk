@@ -1,0 +1,2 @@
+Трава, лес, камень, железная руда и золотая жила (grass, forest, rock_stone, rock_iron, rock_gold) сгенерированы ИИ (ChatGPT) по промптам автора проекта, 2026-12.
+Овраг и завал (dirt, gravel, rubble_rocks) — набор Kenney Medieval RTS, CC0 (см. LICENSE_kenney_medieval-rts.txt).

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lttvnrsec88"
-path="res://.godot/imported/rock_gold_1.png-b1462a34fd8a20b99b00b83cb786fb43.ctex"
+uid="uid://8hv5mkeywu5b"
+path="res://.godot/imported/rock_iron.png-8bc546501548fd5f82973f22ddf25ed9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/rock_gold_1.png"
-dest_files=["res://.godot/imported/rock_gold_1.png-b1462a34fd8a20b99b00b83cb786fb43.ctex"]
+source_file="res://assets/terrain/rock_iron.png"
+dest_files=["res://.godot/imported/rock_iron.png-8bc546501548fd5f82973f22ddf25ed9.ctex"]
 
 [params]
 
