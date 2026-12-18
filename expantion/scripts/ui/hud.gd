@@ -8,6 +8,8 @@ const BUILD_BUTTON_SIZE: Vector2 = Vector2(330, 84)
 const BUILD_ICON_SIZE: int = 64
 ## Колонок в меню «Строить» (с картинками кнопки шире — 3, а не 4).
 const BUILD_COLUMNS: int = 3
+## Значок ресурса в верхней строке, px.
+const RESOURCE_ICON_SIZE: int = 36
 const WARNING_COLOR: Color = Color(1.0, 0.35, 0.3)
 const FONT_SIZE: int = 24
 const SMALL_FONT_SIZE: int = 18
@@ -118,7 +120,25 @@ func setup(world: WorldState, build: BuildController, commands: GameCommands,
 
 	for res_id: String in GameData.resource_ids:
 		var label: Label = _make_bar_label()
-		_resource_bar.add_child(label)
+		var icon: Texture2D = SpriteCache.get_square_texture(GameData.resource_icon(res_id))
+		if icon != null:
+			# Значок и число рядом; название — подсказкой при наведении мыши на значок.
+			var cell: HBoxContainer = HBoxContainer.new()
+			cell.add_theme_constant_override("separation", 4)
+			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE  # нажатия мимо значка идут в игру
+			var picture: TextureRect = TextureRect.new()
+			picture.tooltip_text = GameData.resource_name(res_id)
+			picture.mouse_filter = Control.MOUSE_FILTER_PASS
+			picture.texture = icon
+			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picture.custom_minimum_size = Vector2(RESOURCE_ICON_SIZE, RESOURCE_ICON_SIZE)
+			picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			cell.add_child(picture)
+			cell.add_child(label)
+			_resource_bar.add_child(cell)
+		else:
+			_resource_bar.add_child(label)
 		_resource_labels[res_id] = label
 
 	for def: BuildingDef in GameData.get_buildable():
@@ -351,7 +371,10 @@ func _format_speed(value: float) -> String:
 func _refresh_resources() -> void:
 	var store: ResourceStore = _world.get_store(WorldState.PLAYER_ID)
 	for res_id: String in _resource_labels:
-		_resource_labels[res_id].text = "%s: %d" % [GameData.resource_name(res_id), store.get_amount(res_id)]
+		# Есть значок — только число, иначе «Название: число».
+		var amount: int = store.get_amount(res_id)
+		_resource_labels[res_id].text = str(amount) if GameData.resource_icon(res_id) != "" \
+			else "%s: %d" % [GameData.resource_name(res_id), amount]
 	# Голод — пища красным с пометкой.
 	var food: Label = _resource_labels.get("food")
 	if food != null and _world.is_hungry(WorldState.PLAYER_ID):

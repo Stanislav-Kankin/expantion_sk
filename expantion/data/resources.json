@@ -1,28 +1,33 @@
 {
-	"_note": "Ресурсы из GDD. Газ убран (решение автора, этап 8: ресурсов и так много). Порядок здесь = порядок в интерфейсе. color — цвет груза в руках рабочего.",
+	"_note": "Ресурсы из GDD. Газ убран (решение автора, этап 8: ресурсов и так много). Порядок здесь = порядок в интерфейсе. color — цвет груза в руках рабочего, icon — значок в верхней строке.",
 	"resources": [
 		{
 			"id": "wood",
+			"icon": "res://assets/ui/res_wood.png",
 			"name": "Дерево",
 			"color": "#8b5a2b"
 		},
 		{
 			"id": "stone",
+			"icon": "res://assets/ui/res_stone.png",
 			"name": "Камень",
 			"color": "#a0a0a0"
 		},
 		{
 			"id": "iron",
+			"icon": "res://assets/ui/res_iron.png",
 			"name": "Железо",
 			"color": "#5b6b7a"
 		},
 		{
 			"id": "gold",
+			"icon": "res://assets/ui/res_gold.png",
 			"name": "Золото",
 			"color": "#e6c229"
 		},
 		{
 			"id": "food",
+			"icon": "res://assets/ui/res_food.png",
 			"name": "Пища",
 			"color": "#d9534f"
 		}

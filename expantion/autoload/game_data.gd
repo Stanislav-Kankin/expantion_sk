@@ -15,6 +15,7 @@ var _buildings: Dictionary[String, BuildingDef] = {}
 var resource_ids: Array[String] = []
 var _resource_names: Dictionary[String, String] = {}
 var _resource_colors: Dictionary[String, Color] = {}
+var _resource_icons: Dictionary[String, String] = {}
 ## id залежей в порядке из файла (порядок важен для генерации карты).
 var deposit_ids: Array[String] = []
 var _deposits: Dictionary[String, DepositDef] = {}
@@ -53,6 +54,7 @@ func _init() -> void:
 		resource_ids.append(res_id)
 		_resource_names[res_id] = str(r["name"])
 		_resource_colors[res_id] = Color.from_string(str(r.get("color", "#ffffff")), Color.WHITE)
+		_resource_icons[res_id] = str(r.get("icon", ""))
 	var deps: Dictionary = _load_json(DEPOSITS_PATH).get("deposits", {})
 	for dep_id: String in deps:
 		deposit_ids.append(dep_id)
@@ -168,6 +170,11 @@ func difficulty_name(diff_id: String) -> String:
 
 func resource_name(res_id: String) -> String:
 	return _resource_names.get(res_id, res_id)
+
+
+## Путь к значку ресурса ("" — значка нет).
+func resource_icon(res_id: String) -> String:
+	return _resource_icons.get(res_id, "")
 
 
 func resource_color(res_id: String) -> Color:

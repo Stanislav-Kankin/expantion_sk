@@ -29,6 +29,9 @@ func _draw() -> void:
 	var s: float = size.x
 	var mid: Vector2 = size / 2.0
 	if picture != null:
+		# «Срочно» включено — оранжевая подложка (значок и так оранжевый, нужна заметная разница).
+		if kind == Kind.URGENT and button_pressed and not disabled:
+			draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), URGENT_ON)
 		# Серая картинка у неактивной кнопки — через modulate.
 		var tint: Color = Color(0.4, 0.4, 0.4, 0.8) if disabled else Color.WHITE
 		SpriteCache.draw_fitted(self, picture, Rect2(Vector2(s, s) * 0.1, Vector2(s, s) * 0.8), tint)

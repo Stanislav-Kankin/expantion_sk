@@ -96,6 +96,7 @@ func setup(world: WorldState, commands: GameCommands, units: UnitSystem, camera:
 			["storage", ActionIcon.Kind.STORAGE], ["research", ActionIcon.Kind.RESEARCH],
 			["urgent", ActionIcon.Kind.URGENT]]:
 		var icon: ActionIcon = ActionIcon.new(entry[1])
+		icon.picture = SpriteCache.get_texture(str(Config.get_value("action_icons/" + str(entry[0]), "")))
 		icon.pressed.connect(_on_icon.bind(str(entry[0])))
 		row.add_child(icon)
 		_icons[str(entry[0])] = icon
@@ -193,7 +194,6 @@ func refresh() -> void:
 		icon.queue_redraw()
 	# Иконка найма — картинка первого юнита, которого делает здание (казарма — стрелок, завод — танк).
 	var train_icon: ActionIcon = _icons["train"]
-	train_icon.picture = null
 	if not b.def.trains.is_empty():
 		train_icon.picture = SpriteCache.get_texture(GameData.get_unit(b.def.trains[0]).sprite)
 	_detail_panel.visible = _section != ""

@@ -21,6 +21,15 @@
 		},
 		"size": 0.55
 	},
+	"action_icons": {
+		"_note": "Картинки иконок меню здания (этап 8, ИИ-графика). Нет картинки — значок рисуется кодом. Иконка найма — картинка юнита.",
+		"demolish": "res://assets/ui/icon_demolish.png",
+		"repair": "res://assets/ui/icon_repair.png",
+		"upgrade": "res://assets/ui/icon_upgrade.png",
+		"storage": "res://assets/ui/icon_storage.png",
+		"research": "res://assets/ui/icon_research.png",
+		"urgent": "res://assets/ui/icon_urgent.png"
+	},
 	"minimap": {
 		"_note": "Миникарта (этап 8, визуал): size — длинная сторона в точках экрана, refresh_interval — как часто перерисовывать здания и юнитов, секунды реального времени",
 		"size": 220,
