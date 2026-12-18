@@ -7,7 +7,7 @@ extends Control
 ## Клик или тап — камера прыгает туда, протяжка — камера едет следом.
 ## Control съедает эти нажатия, поэтому в игру (InputRouter) они не попадают.
 
-## Цвет пустой земли на миникарте.
+## Цвет пустой земли на миникарте, если у травы нет картинки.
 const GROUND_COLOR: Color = Color(0.25, 0.55, 0.3)
 const TERRITORY_ALPHA: float = 0.5
 const CAMERA_FRAME_COLOR: Color = Color(1, 1, 1, 0.9)
@@ -31,6 +31,11 @@ var _last_camera: Vector3 = Vector3.ZERO
 ## Сколько точек экрана на одну клетку.
 var _scale: float = 1.0
 var _dragging: bool = false
+## Цвет травы — средний цвет её картинки.
+var _ground_color: Color = GROUND_COLOR
+## Залежи и препятствия, нарисованные большой картинкой (лес), — тоже средний цвет картинки.
+## Остальные (камень, жилы — серые валуны) берут цвет из данных, иначе на миникарте их не различить.
+var _sheet_colors: Dictionary[String, Color] = {}
 
 
 func setup(world: WorldState, units: UnitSystem, camera: CameraController, cell_size: int) -> void:
@@ -45,6 +50,7 @@ func setup(world: WorldState, units: UnitSystem, camera: CameraController, cell_
 	custom_minimum_size = Vector2(_world.width, _world.height) * _scale
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_read_terrain_colors()
 	_terrain_image = Image.create(_world.width, _world.height, false, Image.FORMAT_RGBA8)
 	for y: int in _world.height:
 		for x: int in _world.width:
@@ -59,17 +65,49 @@ func setup(world: WorldState, units: UnitSystem, camera: CameraController, cell_
 	queue_redraw()
 
 
-## Цвет клетки земли: препятствие, залежь (цвет из данных) или трава.
+## Цвета из картинок земли (data/terrain.json): трава и всё, что задано большой картинкой {sheet}.
+func _read_terrain_colors() -> void:
+	var data: Dictionary = GameData.terrain
+	var ground: Variant = data.get("ground", [])
+	if ground is Dictionary and (ground as Dictionary).has("sheet"):
+		_ground_color = _average_color(str(ground["sheet"]), _ground_color)
+	for group: String in ["deposits", "obstacles"]:
+		var entries: Dictionary = data.get(group, {})
+		for id: String in entries:
+			var entry: Variant = entries[id]
+			if entry is Dictionary and (entry as Dictionary).has("sheet"):
+				_sheet_colors[id] = _average_color(str(entry["sheet"]), Color.MAGENTA)
+
+
+## Средний цвет картинки (уменьшаем до 8×8 и усредняем). Нет картинки — fallback.
+func _average_color(path: String, fallback: Color) -> Color:
+	if not ResourceLoader.exists(path):
+		return fallback
+	var image: Image = (load(path) as Texture2D).get_image()
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(8, 8, Image.INTERPOLATE_BILINEAR)
+	var sum: Color = Color(0, 0, 0, 0)
+	for y: int in 8:
+		for x: int in 8:
+			sum += image.get_pixel(x, y)
+	return Color(sum.r / 64.0, sum.g / 64.0, sum.b / 64.0)
+
+
+## Цвет клетки земли: препятствие, залежь или трава.
 func _terrain_color(cell: Vector2i) -> Color:
 	var obstacle_id: String = _world.get_obstacle_id(cell)
 	if obstacle_id != "":
-		return GameData.obstacle_color(obstacle_id)
+		return _sheet_colors.get(obstacle_id, GameData.obstacle_color(obstacle_id))
 	var dep_id: String = _world.get_deposit_id(cell)
 	if dep_id != "":
+		if _sheet_colors.has(dep_id):
+			return _sheet_colors[dep_id]
 		var def: DepositDef = GameData.get_deposit(dep_id)
 		if def != null:
 			return def.color
-	return GROUND_COLOR
+	return _ground_color
 
 
 func _on_cell_changed(cell: Vector2i) -> void:
